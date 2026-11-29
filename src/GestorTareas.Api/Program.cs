@@ -1429,6 +1429,9 @@ for (int intento = 1; intento <= intentosMaximosMigraciones; intento++)
     {
         using IServiceScope alcanceMigraciones = app.Services.CreateScope();
         await alcanceMigraciones.ServiceProvider
+            .GetRequiredService<ContextoAuditoria>()
+            .Database.MigrateAsync();
+        await alcanceMigraciones.ServiceProvider
             .GetRequiredService<ContextoControlAcceso>()
             .Database.MigrateAsync();
         await alcanceMigraciones.ServiceProvider
