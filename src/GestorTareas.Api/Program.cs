@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Globalization;
 using GestorTareas.Api;
+using GestorTareas.Auditoria;
 using GestorTareas.ControlAcceso;
 using GestorTareas.Documentos;
 using GestorTareas.GestionPermisos;
@@ -26,6 +27,10 @@ if (string.IsNullOrWhiteSpace(cadenaConexion))
 
 builder.Services.AddDbContext<ContextoControlAcceso>(opciones =>
     opciones.UseSqlServer(cadenaConexion));
+builder.Services.AddDbContext<ContextoAuditoria>(opciones =>
+    opciones.UseSqlServer(
+        cadenaConexion,
+        opcionesSql => opcionesSql.MigrationsHistoryTable("__EFMigrationsHistory_Auditoria")));
 builder.Services.AddDbContext<ContextoDocumentos>(opciones =>
     opciones.UseSqlServer(
         cadenaConexion,

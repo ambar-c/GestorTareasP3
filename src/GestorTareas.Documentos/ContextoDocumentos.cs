@@ -1,3 +1,4 @@
+using GestorTareas.Auditoria;
 using GestorTareas.Documentos.Entidades;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,5 +43,7 @@ public class ContextoDocumentos(DbContextOptions<ContextoDocumentos> opciones)
 
             entidad.HasIndex(documento => documento.IdUsuarioPropietario);
         });
+
+        modelBuilder.AplicarAuditoria(excluirDeMigraciones: true);
     }
 }

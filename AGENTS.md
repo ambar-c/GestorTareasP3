@@ -57,3 +57,9 @@ No necesita Docker ni una base de datos real: usa una base en memoria (InMemory)
 - Toda dirección de correo se valida con ValidadorCorreo antes de encolarla. Un fallo del canal de correo nunca debe tumbar la operación de negocio ni la notificación interna (RD-07, RF-NOT-08).
 
 - Cada capa valida lo que recibe, aunque la capa anterior ya lo haya validado: la cola de correos comprueba el formato del destinatario con ValidadorCorreo y no confía en quien la llama (RD-07).
+
+## Auditoría 
+- El registro de auditoría se agrega al mismo DbContext que hace el cambio, antes del SaveChangesAsync de la operación (o dentro de su transacción). Nunca en una operación aparte ni después del guardado.
+- ValorAnterior y ValorNuevo se arman a mano con los campos que importan. Nunca se serializa una entidad completa. Nunca se guardan contraseñas, hashes, códigos de recuperación ni tokens. Ningún campo del registro queda vacío: si no hay valor se escribe "(ninguno)".
+- GestorTareas.Auditoria no referencia a Negocio ni a ningún otro módulo (RD-03). No existe ninguna operación de editar ni de borrar sobre el historial (RF-AUD-06). La fecha se registra con DateTime.UtcNow, igual que el resto del sistema (RD-11).
+- No cambies firmas públicas ni constructores de servicios existentes sin avisarme.
