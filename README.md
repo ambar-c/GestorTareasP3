@@ -1383,3 +1383,101 @@ git checkout main
 | 4 | RF-GP-02 | `RF_GP_02_ListarPropiasAsync_ConSolicitudesDeOtros_DevuelveSoloLasDelSolicitante` | La consulta de un usuario Estándar devuelve solo sus solicitudes, nunca las de otros. |
 | 5 | RF-GP-06 | `RF_GP_06_EsTransicionValida_TransicionProhibida_DevuelveFalse(Aprobada, Pendiente)` | La máquina de estados no permite que una solicitud aprobada vuelva a Pendiente. |
 | 6 | RF-GP-04 | `RF_GP_04_RechazarAsync_SolicitudPendienteConMotivo_GuardaEstadoYMotivo` | Al rechazar, la solicitud guarda el motivo indicado. |
+
+
+## Auditoría
+
+El historial de auditoría guarda quién cambió qué y cuándo, igual que `git log` pero para los datos de la aplicación. Vive en la tabla `RegistrosAuditoria` de la misma base de SQL Server, así que sobrevive a reiniciar la aplicación y a `docker compose down` (sin `-v`).
+
+Cada registro trae ocho datos:
+
+| Campo | Qué guarda |
+|---|---|
+| `id` | Identificador del registro |
+| `usuarioId` | Quién actuó (Guid del usuario) |
+| `accion` | Qué hizo (`Aprobar`, `SubirDocumento`, ...) |
+| `entidad` | Sobre qué tipo de dato (`Usuario`, `SolicitudPermiso`, `Documento`) |
+| `entidadId` | Identificador del dato afectado |
+| `fechaHora` | Cuándo, en UTC |
+| `valorAnterior` | Cómo estaba antes |
+| `valorNuevo` | Cómo quedó |
+
+Nunca se guarda una contraseña, un hash ni un código de recuperación. En los restablecimientos de contraseña los dos valores son el texto `[no se guarda]`, y lo que distingue quién lo inició es la acción.
+
+### Decisiones de diseño
+
+- **Cambio y registro en el mismo guardado.** El registro se agrega al mismo contexto de base de datos que hace el cambio, antes del `SaveChangesAsync`. SQL Server los guarda en una sola transacción: no puede quedar un cambio sin su registro, ni un registro sin su cambio.
+- **Valores anterior y nuevo como texto armado a mano.** Un valor simple cuando cambia un solo dato (`Pendiente`, `Estandar`) y un JSON pequeño cuando son varios (nombre, tipo y tamaño del documento). Nunca se serializa una entidad completa. Cuando no hay valor previo se escribe `(ninguno)`.
+- **El Core no depende del negocio (RD-03).** El proyecto `GestorTareas.Auditoria` no referencia a ningún otro módulo. La entidad afectada es un texto, no una clave hacia el negocio. Los módulos de control de acceso, permisos y documentos son los que usan Auditoría, y no al revés.
+- **Fecha y hora en UTC (RD-11),** igual que el resto del sistema.
+- **Sin operaciones de edición ni de borrado (RF-AUD-06).** Lo único expuesto es la consulta: `GET /api/auditoria`. No existe `POST`, `PUT`, `PATCH` ni `DELETE` sobre el historial.
+
+### Cómo provocar cada evento
+
+Necesitas un token de Administrador (`<TOKEN_ADMIN>`) y uno de Estándar (`<TOKEN_ESTANDAR>`). Para registrar usuarios, activarlos e iniciar sesión sigue la sección de Control de acceso de este README. Los valores de rol se escriben `Administrador` y `Estandar`.
+
+| Evento | Cómo provocarlo | Registro que deja |
+|---|---|---|
+| Aprobar una solicitud | Como Estándar, crea una solicitud de permiso (sección Gestión de permisos). Como Administrador: `POST /api/solicitudes-permisos/<ID_SOLICITUD>/aprobar` | `Aprobar` · `SolicitudPermiso` · `Pendiente` → `Aprobada` |
+| Rechazar una solicitud | Igual, con `POST /api/solicitudes-permisos/<ID_SOLICITUD>/rechazar` y cuerpo `{"motivo":"..."}` | `Rechazar` · `SolicitudPermiso` · `Pendiente` → `Rechazada; motivo: ...` |
+| Subir un documento | `POST /api/documentos` con el archivo en el campo `archivo` | `SubirDocumento` · `Documento` · `(ninguno)` → `{"nombre","tipo","tamano"}` |
+| Eliminar un documento | `DELETE /api/documentos/<ID_DOCUMENTO>` (el dueño o un Administrador) | `EliminarDocumento` · `Documento` · `Eliminado=false` → `Eliminado=true` |
+| Cambiar un rol | `PUT /api/usuarios/<ID_USUARIO>/rol` con `{"rol":"Administrador"}` | `CambiarRol` · `Usuario` · rol anterior → rol nuevo |
+| Desactivar un usuario | `POST /api/usuarios/<ID_USUARIO>/desactivar` | `Desactivar` · `Usuario` · `Desactivado=false` → `Desactivado=true` |
+| Reactivar un usuario | `POST /api/usuarios/<ID_USUARIO>/reactivar` | `Reactivar` · `Usuario` · `Desactivado=true` → `Desactivado=false` |
+| Restablecer contraseña (propio, con código) | `POST /api/contrasena/recuperar` con `{"correo":"..."}`; con el código del correo, `POST /api/contrasena/restablecer` con `{"codigo":"...","contrasenaNueva":"..."}` | `RestablecerContrasenaPropia` · `Usuario` · `[no se guarda]` → `[no se guarda]` |
+| Cambiar contraseña (propio, con sesión) | `PUT /api/contrasena` con `{"contrasenaActual":"...","contrasenaNueva":"..."}` | `RestablecerContrasenaPropia` · igual |
+| Restablecer contraseña (forzado por un Administrador) | `POST /api/usuarios/<ID_USUARIO>/restablecer-contrasena` | `RestablecerContrasenaAdministrador` · `Usuario` · `[no se guarda]` → `[no se guarda]` |
+
+Solo se registran los cambios que ocurren de verdad: una operación rechazada (permiso, código o contraseña inválidos, solicitud que ya no está pendiente, etc.) no deja registro. Pedir el código de recuperación tampoco deja registro; el registro se crea al restablecer.
+
+Ejemplo, en PowerShell:
+
+```powershell
+curl.exe -X POST http://localhost:5065/api/solicitudes-permisos/<ID_SOLICITUD>/rechazar -H "Authorization: Bearer <TOKEN_ADMIN>" -H "Content-Type: application/json" -d "{\"motivo\":\"No cumple los requisitos\"}"
+```
+
+### Cómo consultar el historial
+
+Solo el Administrador consulta. Todos los filtros son opcionales y se combinan con AND. Los resultados vienen del más reciente al más antiguo.
+
+| Filtro | Parámetro | Ejemplo |
+|---|---|---|
+| Por usuario (quien actuó) | `usuario=<GUID>` | `GET /api/auditoria?usuario=<GUID>` |
+| Por entidad | `entidad=<texto exacto>` | `GET /api/auditoria?entidad=Usuario` |
+| Por rango de fechas | `desde=yyyy-MM-dd` y `hasta=yyyy-MM-dd` | `GET /api/auditoria?desde=2026-11-01&hasta=2026-11-30` |
+
+```powershell
+curl.exe "http://localhost:5065/api/auditoria" -H "Authorization: Bearer <TOKEN_ADMIN>"
+curl.exe "http://localhost:5065/api/auditoria?usuario=<GUID>" -H "Authorization: Bearer <TOKEN_ADMIN>"
+curl.exe "http://localhost:5065/api/auditoria?entidad=SolicitudPermiso" -H "Authorization: Bearer <TOKEN_ADMIN>"
+curl.exe "http://localhost:5065/api/auditoria?desde=2026-11-29&hasta=2026-11-29" -H "Authorization: Bearer <TOKEN_ADMIN>"
+curl.exe "http://localhost:5065/api/auditoria?usuario=<GUID>&entidad=Usuario&desde=2026-11-01&hasta=2026-11-30" -H "Authorization: Bearer <TOKEN_ADMIN>"
+```
+
+El Guid de quien actuó se ve en el campo `usuarioId` de cualquier registro. Entidades disponibles: `SolicitudPermiso`, `Documento` y `Usuario`.
+
+Sobre las fechas:
+
+- Se interpretan en **UTC**. República Dominicana está en UTC-4: algo hecho a las 9:00 p. m. del día 29 queda guardado a la 1:00 a. m. UTC del día 30.
+- `hasta` incluye el día completo, hasta las 23:59:59.
+- Con `desde` y `hasta` iguales se consulta un solo día.
+
+Respuestas:
+
+| Código | Cuándo |
+|---|---|
+| `200` | Consulta correcta (puede ser una lista vacía) |
+| `400` | Filtro inválido: `usuario` que no es un Guid, fecha que no es `yyyy-MM-dd`, o `desde` posterior a `hasta` |
+| `401` | Sin sesión |
+| `403` | Usuario Estándar |
+
+### Comprobar que el historial persiste
+
+```powershell
+docker compose down
+docker compose up -d
+curl.exe "http://localhost:5065/api/auditoria" -H "Authorization: Bearer <TOKEN_ADMIN>"
+```
+
+Sin `-v`, el volumen de SQL Server se conserva y los mismos registros siguen apareciendo. (El token anterior puede haber vencido: inicia sesión de nuevo si hace falta.)

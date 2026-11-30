@@ -1,3 +1,4 @@
+using GestorTareas.Auditoria;
 using GestorTareas.GestionPermisos.Entidades;
 using Microsoft.EntityFrameworkCore;
 
@@ -64,5 +65,7 @@ public class ContextoGestionPermisos(DbContextOptions<ContextoGestionPermisos> o
                 })
                 .IsUnique();
         });
+
+        modelBuilder.AplicarAuditoria(excluirDeMigraciones: true);
     }
 }

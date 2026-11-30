@@ -12,10 +12,24 @@ public sealed class ServicioRecuperacion(
 {
     public async Task EmitirCodigoAsync(Usuario usuario)
     {
-        await contexto.CodigosRecuperacion
-            .Where(codigo => codigo.UsuarioId == usuario.Id && !codigo.Usado)
-            .ExecuteUpdateAsync(actualizacion => actualizacion
-                .SetProperty(codigo => codigo.Usado, true));
+        if (contexto.Database.ProviderName == "Microsoft.EntityFrameworkCore.InMemory")
+        {
+            List<CodigoRecuperacion> codigos = await contexto.CodigosRecuperacion
+                .Where(codigo => codigo.UsuarioId == usuario.Id && !codigo.Usado)
+                .ToListAsync();
+
+            foreach (CodigoRecuperacion codigoExistente in codigos)
+            {
+                codigoExistente.Usado = true;
+            }
+        }
+        else
+        {
+            await contexto.CodigosRecuperacion
+                .Where(codigo => codigo.UsuarioId == usuario.Id && !codigo.Usado)
+                .ExecuteUpdateAsync(actualizacion => actualizacion
+                    .SetProperty(codigo => codigo.Usado, true));
+        }
 
         (string codigo, byte[] hash) = GeneradorTokenActivacion.Generar();
         DateTime ahora = DateTime.UtcNow;

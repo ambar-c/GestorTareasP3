@@ -1,3 +1,4 @@
+using GestorTareas.Auditoria;
 using Microsoft.EntityFrameworkCore;
 
 namespace GestorTareas.ControlAcceso;
@@ -106,5 +107,7 @@ public class ContextoControlAcceso(DbContextOptions<ContextoControlAcceso> opcio
                 .HasForeignKey(codigo => codigo.UsuarioId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.AplicarAuditoria(excluirDeMigraciones: true);
     }
 }

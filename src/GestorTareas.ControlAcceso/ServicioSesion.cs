@@ -64,9 +64,28 @@ public sealed class ServicioSesion(ContextoControlAcceso contexto)
 
     public Task<int> RevocarPorUsuarioAsync(Guid idUsuario)
     {
+        if (contexto.Database.ProviderName == "Microsoft.EntityFrameworkCore.InMemory")
+        {
+            return RevocarPorUsuarioEnMemoriaAsync(idUsuario);
+        }
+
         return contexto.Sesiones
             .Where(sesion => sesion.UsuarioId == idUsuario && !sesion.Revocada)
             .ExecuteUpdateAsync(actualizacion => actualizacion
                 .SetProperty(sesion => sesion.Revocada, true));
+    }
+
+    private async Task<int> RevocarPorUsuarioEnMemoriaAsync(Guid idUsuario)
+    {
+        List<Sesion> sesiones = await contexto.Sesiones
+            .Where(sesion => sesion.UsuarioId == idUsuario && !sesion.Revocada)
+            .ToListAsync();
+
+        foreach (Sesion sesion in sesiones)
+        {
+            sesion.Revocada = true;
+        }
+
+        return sesiones.Count;
     }
 }

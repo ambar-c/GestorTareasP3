@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/GestorTareas.Api/GestorTareas.Api.csproj" />
+    <Project Path="src/GestorTareas.Auditoria/GestorTareas.Auditoria.csproj" />
     <Project Path="src/GestorTareas.ControlAcceso/GestorTareas.ControlAcceso.csproj" />
     <Project Path="src/GestorTareas.Documentos/GestorTareas.Documentos.csproj" />
     <Project Path="src/GestorTareas.GestionPermisos/GestorTareas.GestionPermisos.csproj" />

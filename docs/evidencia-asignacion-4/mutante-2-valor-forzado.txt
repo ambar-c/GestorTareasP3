@@ -1,0 +1,32 @@
+﻿
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  GestorTareas.Notificaciones -> D:\dev\GestorTareasP3\src\GestorTareas.Notificaciones\bin\Debug\net10.0\GestorTareas.Notificaciones.dll
+  GestorTareas.Auditoria -> D:\dev\GestorTareasP3\src\GestorTareas.Auditoria\bin\Debug\net10.0\GestorTareas.Auditoria.dll
+  GestorTareas.Documentos -> D:\dev\GestorTareasP3\src\GestorTareas.Documentos\bin\Debug\net10.0\GestorTareas.Documentos.dll
+  GestorTareas.GestionPermisos -> D:\dev\GestorTareasP3\src\GestorTareas.GestionPermisos\bin\Debug\net10.0\GestorTareas.GestionPermisos.dll
+  GestorTareas.ControlAcceso -> D:\dev\GestorTareasP3\src\GestorTareas.ControlAcceso\bin\Debug\net10.0\GestorTareas.ControlAcceso.dll
+  GestorTareas.Negocio -> D:\dev\GestorTareasP3\src\GestorTareas.Negocio\bin\Debug\net10.0\GestorTareas.Negocio.dll
+  GestorTareas.Pruebas -> D:\dev\GestorTareasP3\tests\GestorTareas.Pruebas\bin\Debug\net10.0\GestorTareas.Pruebas.dll
+Test run for D:\dev\GestorTareasP3\tests\GestorTareas.Pruebas\bin\Debug\net10.0\GestorTareas.Pruebas.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:04.72]     GestorTareas.Pruebas.Auditoria.EventosAuditoriaPruebas.RF_AUD_05_RestablecimientoForzado_NoGuardaCodigoNiSecretos 
+[FAIL]
+  Failed GestorTareas.Pruebas.Auditoria.EventosAuditoriaPruebas.RF_AUD_05_RestablecimientoForzado_NoGuardaCodigoNiSecretos [132 ms]
+  Error Message:
+   Assert.Equal() Failure: Strings differ
+            Γåô (pos 1)
+Expected: "[no se guarda]"
+Actual:   "[x]"
+            Γåæ (pos 1)
+  Stack Trace:
+     at GestorTareas.Pruebas.Auditoria.EventosAuditoriaPruebas.VerificarRegistro(RegistroAuditoria registro, Guid usuarioId, String accion, 
+String entidad, Guid entidadId, DateTime antes, DateTime despues, String valorAnterior, String valorNuevo) in 
+D:\dev\GestorTareasP3\tests\GestorTareas.Pruebas\Auditoria\EventosAuditoriaPruebas.cs:line 499
+   at GestorTareas.Pruebas.Auditoria.EventosAuditoriaPruebas.RF_AUD_05_RestablecimientoForzado_NoGuardaCodigoNiSecretos() in 
+D:\dev\GestorTareasP3\tests\GestorTareas.Pruebas\Auditoria\EventosAuditoriaPruebas.cs:line 345
+--- End of stack trace from previous location ---
+
+Failed!  - Failed:     1, Passed:    22, Skipped:     0, Total:    23, Duration: 4 s - GestorTareas.Pruebas.dll (net10.0)
+
+

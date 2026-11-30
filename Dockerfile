@@ -3,6 +3,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 COPY src/GestorTareas.Api/GestorTareas.Api.csproj src/GestorTareas.Api/
+COPY src/GestorTareas.Auditoria/GestorTareas.Auditoria.csproj src/GestorTareas.Auditoria/
 COPY src/GestorTareas.Enviador/GestorTareas.Enviador.csproj src/GestorTareas.Enviador/
 COPY src/GestorTareas.ControlAcceso/GestorTareas.ControlAcceso.csproj src/GestorTareas.ControlAcceso/
 COPY src/GestorTareas.Documentos/GestorTareas.Documentos.csproj src/GestorTareas.Documentos/

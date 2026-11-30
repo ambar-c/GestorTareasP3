@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Globalization;
 using GestorTareas.Api;
+using GestorTareas.Auditoria;
 using GestorTareas.ControlAcceso;
 using GestorTareas.Documentos;
 using GestorTareas.GestionPermisos;
@@ -26,6 +27,10 @@ if (string.IsNullOrWhiteSpace(cadenaConexion))
 
 builder.Services.AddDbContext<ContextoControlAcceso>(opciones =>
     opciones.UseSqlServer(cadenaConexion));
+builder.Services.AddDbContext<ContextoAuditoria>(opciones =>
+    opciones.UseSqlServer(
+        cadenaConexion,
+        opcionesSql => opcionesSql.MigrationsHistoryTable("__EFMigrationsHistory_Auditoria")));
 builder.Services.AddDbContext<ContextoDocumentos>(opciones =>
     opciones.UseSqlServer(
         cadenaConexion,
@@ -76,6 +81,7 @@ builder.Services.AddScoped<ServicioDocumentos>();
 builder.Services.AddScoped<ServicioProyectos>();
 builder.Services.AddScoped<ServicioTareas>();
 builder.Services.AddScoped<ServicioReportesProgreso>();
+builder.Services.AddScoped<ServicioConsultaAuditoria>();
 builder.Services.AddAuthentication("Token")
     .AddScheme<AuthenticationSchemeOptions, ManejadorAutenticacionToken>("Token", _ => { });
 builder.Services.AddAuthorization(opciones =>
@@ -117,6 +123,31 @@ app.UseAuthorization();
 
 app.MapGet("/salud", () => "OK")
     .AllowAnonymous();
+
+app.MapGet("/api/auditoria", async (
+    ClaimsPrincipal usuarioAutenticado,
+    string? usuario,
+    string? entidad,
+    string? desde,
+    string? hasta,
+    ServicioConsultaAuditoria servicioConsultaAuditoria) =>
+{
+    ResultadoConsultaAuditoria resultado = await servicioConsultaAuditoria.ConsultarAsync(
+        usuarioAutenticado.IsInRole("Administrador"),
+        usuario,
+        entidad,
+        desde,
+        hasta);
+
+    return resultado.Estado switch
+    {
+        EstadoConsultaAuditoria.NoAutorizado => Results.Forbid(),
+        EstadoConsultaAuditoria.FiltroInvalido => Results.BadRequest(new { error = resultado.Error }),
+        EstadoConsultaAuditoria.Exitoso => Results.Ok(resultado.Registros),
+        _ => Results.BadRequest(new { error = "No se pudo consultar el historial de auditoría." })
+    };
+})
+    .RequireAuthorization(Politicas.Administrador);
 
 app.MapPost("/api/login", async (
     SolicitudInicioSesion? solicitud,
@@ -1423,6 +1454,9 @@ for (int intento = 1; intento <= intentosMaximosMigraciones; intento++)
     try
     {
         using IServiceScope alcanceMigraciones = app.Services.CreateScope();
+        await alcanceMigraciones.ServiceProvider
+            .GetRequiredService<ContextoAuditoria>()
+            .Database.MigrateAsync();
         await alcanceMigraciones.ServiceProvider
             .GetRequiredService<ContextoControlAcceso>()
             .Database.MigrateAsync();

@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\GestorTareas.Auditoria\GestorTareas.Auditoria.csproj" />
     <ProjectReference Include="..\GestorTareas.Notificaciones\GestorTareas.Notificaciones.csproj" />
   </ItemGroup>
 

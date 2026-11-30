@@ -1,0 +1,109 @@
+﻿diff --git a/src/GestorTareas.ControlAcceso/ServicioContrasenas.cs b/src/GestorTareas.ControlAcceso/ServicioContrasenas.cs
+index f925743..aa30794 100644
+--- a/src/GestorTareas.ControlAcceso/ServicioContrasenas.cs
++++ b/src/GestorTareas.ControlAcceso/ServicioContrasenas.cs
+@@ -1,3 +1,4 @@
++using GestorTareas.Auditoria;
+ using Microsoft.EntityFrameworkCore;
+ using System.Security.Cryptography;
+ 
+@@ -28,6 +29,14 @@ public sealed class ServicioContrasenas(
+         usuario.BloqueadoHasta = null;
+ 
+         await servicioSesion.RevocarPorUsuarioAsync(usuario.Id);
++        contexto.RegistrarAuditoria(
++            usuario.Id,
++            "RestablecerContrasenaPropia",
++            "Usuario",
++            usuario.Id.ToString(),
++            "(ninguno)",
++            "(ninguno)");
++
+         await contexto.SaveChangesAsync();
+ 
+         return new ResultadoEstablecerContrasena(true, Array.Empty<string>());
+diff --git a/src/GestorTareas.ControlAcceso/ServicioUsuarios.cs b/src/GestorTareas.ControlAcceso/ServicioUsuarios.cs
+index 2689f5d..a682e63 100644
+--- a/src/GestorTareas.ControlAcceso/ServicioUsuarios.cs
++++ b/src/GestorTareas.ControlAcceso/ServicioUsuarios.cs
+@@ -1,3 +1,4 @@
++using GestorTareas.Auditoria;
+ using Microsoft.EntityFrameworkCore;
+ 
+ namespace GestorTareas.ControlAcceso;
+@@ -75,7 +76,19 @@ public sealed class ServicioUsuarios(
+                 null);
+         }
+ 
++        Rol rolAnterior = usuario.Rol;
+         usuario.Rol = nuevoRol;
++        if (rolAnterior != nuevoRol)
++        {
++            contexto.RegistrarAuditoria(
++                idAdministrador,
++                "CambiarRol",
++                "Usuario",
++                usuario.Id.ToString(),
++                rolAnterior.ToString(),
++                nuevoRol.ToString());
++        }
++
+         await contexto.SaveChangesAsync();
+ 
+         return new ResultadoCambioRol(
+@@ -107,7 +120,19 @@ public sealed class ServicioUsuarios(
+                 null);
+         }
+ 
++        bool estabaDesactivado = usuario.Desactivado;
+         usuario.Desactivado = true;
++        if (!estabaDesactivado)
++        {
++            contexto.RegistrarAuditoria(
++                idAdministrador,
++                "Desactivar",
++                "Usuario",
++                usuario.Id.ToString(),
++                "Desactivado=false",
++                "Desactivado=true");
++        }
++
+         await contexto.SaveChangesAsync();
+         await servicioSesion.RevocarPorUsuarioAsync(idUsuario);
+ 
+@@ -132,7 +157,19 @@ public sealed class ServicioUsuarios(
+                 null);
+         }
+ 
++        bool estabaDesactivado = usuario.Desactivado;
+         usuario.Desactivado = false;
++        if (estabaDesactivado)
++        {
++            contexto.RegistrarAuditoria(
++                idAdministrador,
++                "Reactivar",
++                "Usuario",
++                usuario.Id.ToString(),
++                "Desactivado=true",
++                "Desactivado=false");
++        }
++
+         await contexto.SaveChangesAsync();
+ 
+         return new ResultadoCambioEstadoUsuario(
+@@ -207,6 +244,15 @@ public sealed class ServicioUsuarios(
+             await contexto.Database.BeginTransactionAsync();
+ 
+         await servicioContrasenas.InvalidarContrasenaAsync(usuario);
++
++        contexto.RegistrarAuditoria(
++            idAdministrador,
++            "RestablecerContrasenaAdministrador",
++            "Usuario",
++            usuario.Id.ToString(),
++            "(ninguno)",
++            "(ninguno)");
++
+         await servicioRecuperacion.EmitirCodigoAsync(usuario);
+         await transaccion.CommitAsync();
+ 

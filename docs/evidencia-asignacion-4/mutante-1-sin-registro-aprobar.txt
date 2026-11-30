@@ -1,0 +1,38 @@
+﻿
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  GestorTareas.Auditoria -> D:\dev\GestorTareasP3\src\GestorTareas.Auditoria\bin\Debug\net10.0\GestorTareas.Auditoria.dll
+  GestorTareas.Notificaciones -> D:\dev\GestorTareasP3\src\GestorTareas.Notificaciones\bin\Debug\net10.0\GestorTareas.Notificaciones.dll
+  GestorTareas.GestionPermisos -> D:\dev\GestorTareasP3\src\GestorTareas.GestionPermisos\bin\Debug\net10.0\GestorTareas.GestionPermisos.dll
+  GestorTareas.Documentos -> D:\dev\GestorTareasP3\src\GestorTareas.Documentos\bin\Debug\net10.0\GestorTareas.Documentos.dll
+  GestorTareas.ControlAcceso -> D:\dev\GestorTareasP3\src\GestorTareas.ControlAcceso\bin\Debug\net10.0\GestorTareas.ControlAcceso.dll
+  GestorTareas.Negocio -> D:\dev\GestorTareasP3\src\GestorTareas.Negocio\bin\Debug\net10.0\GestorTareas.Negocio.dll
+  GestorTareas.Pruebas -> D:\dev\GestorTareasP3\tests\GestorTareas.Pruebas\bin\Debug\net10.0\GestorTareas.Pruebas.dll
+Test run for D:\dev\GestorTareasP3\tests\GestorTareas.Pruebas\bin\Debug\net10.0\GestorTareas.Pruebas.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:09.71]     GestorTareas.Pruebas.Auditoria.EventosAuditoriaPruebas.RF_AUD_02_AprobarSolicitud_RegistraQuienAproboYValores 
+[FAIL]
+  Failed GestorTareas.Pruebas.Auditoria.EventosAuditoriaPruebas.RF_AUD_02_AprobarSolicitud_RegistraQuienAproboYValores [49 ms]
+  Error Message:
+   System.InvalidOperationException : Sequence contains no elements
+  Stack Trace:
+     at System.Linq.ThrowHelper.ThrowNoElementsException()
+   at lambda_method687(Closure)
+   at Microsoft.EntityFrameworkCore.InMemory.Query.Internal.InMemoryQueryExpression.ResultEnumerable.GetEnumerator()
+   at Microsoft.EntityFrameworkCore.InMemory.Query.Internal.InMemoryShapedQueryCompilingExpressionVisitor.QueryingEnumerable`1.Enumerator.Move
+NextHelper()
+   at Microsoft.EntityFrameworkCore.InMemory.Query.Internal.InMemoryShapedQueryCompilingExpressionVisitor.QueryingEnumerable`1.Enumerator.Move
+NextAsync()
+   at Microsoft.EntityFrameworkCore.Query.ShapedQueryCompilingExpressionVisitor.SingleAsync[TSource](IAsyncEnumerable`1 asyncEnumerable, 
+CancellationToken cancellationToken)
+   at Microsoft.EntityFrameworkCore.Query.ShapedQueryCompilingExpressionVisitor.SingleAsync[TSource](IAsyncEnumerable`1 asyncEnumerable, 
+CancellationToken cancellationToken)
+   at GestorTareas.Pruebas.Auditoria.EventosAuditoriaPruebas.UnicoRegistroAsync(DbContext contexto) in 
+D:\dev\GestorTareasP3\tests\GestorTareas.Pruebas\Auditoria\EventosAuditoriaPruebas.cs:line 479
+   at GestorTareas.Pruebas.Auditoria.EventosAuditoriaPruebas.RF_AUD_02_AprobarSolicitud_RegistraQuienAproboYValores() in 
+D:\dev\GestorTareasP3\tests\GestorTareas.Pruebas\Auditoria\EventosAuditoriaPruebas.cs:line 49
+--- End of stack trace from previous location ---
+
+Failed!  - Failed:     1, Passed:    22, Skipped:     0, Total:    23, Duration: 7 s - GestorTareas.Pruebas.dll (net10.0)
+
+

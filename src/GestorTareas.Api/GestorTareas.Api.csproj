@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\GestorTareas.Auditoria\GestorTareas.Auditoria.csproj" />
     <ProjectReference Include="..\GestorTareas.ControlAcceso\GestorTareas.ControlAcceso.csproj" />
     <ProjectReference Include="..\GestorTareas.Documentos\GestorTareas.Documentos.csproj" />
     <ProjectReference Include="..\GestorTareas.GestionPermisos\GestorTareas.GestionPermisos.csproj" />
