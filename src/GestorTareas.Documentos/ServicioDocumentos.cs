@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Encodings.Web;
+using GestorTareas.Auditoria;
 using GestorTareas.Documentos.Entidades;
 using Microsoft.EntityFrameworkCore;
 
@@ -140,6 +143,24 @@ public sealed class ServicioDocumentos(
             };
 
             contexto.Documentos.Add(documento);
+            contexto.RegistrarAuditoria(
+                idUsuario,
+                "SubirDocumento",
+                "Documento",
+                documento.Id.ToString(),
+                "(ninguno)",
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        nombre = documento.NombreOriginal,
+                        tipo = documento.TipoContenido,
+                        tamano = documento.TamanoBytes
+                    },
+                    new JsonSerializerOptions
+                    {
+                        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+                    }));
+
             await contexto.SaveChangesAsync();
 
             return new ResultadoSubirDocumento(true, null, documento);
@@ -286,6 +307,14 @@ public sealed class ServicioDocumentos(
         }
 
         documento.Eliminado = true;
+        contexto.RegistrarAuditoria(
+            idUsuario,
+            "EliminarDocumento",
+            "Documento",
+            documento.Id.ToString(),
+            "Eliminado=false",
+            "Eliminado=true");
+
         await contexto.SaveChangesAsync();
 
         return new ResultadoEliminarDocumento(

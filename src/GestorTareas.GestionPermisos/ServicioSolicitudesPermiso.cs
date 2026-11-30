@@ -1,3 +1,4 @@
+using GestorTareas.Auditoria;
 using GestorTareas.GestionPermisos.Entidades;
 using GestorTareas.GestionPermisos.Estados;
 using GestorTareas.GestionPermisos.Permisos;
@@ -120,6 +121,14 @@ public sealed class ServicioSolicitudesPermiso(ContextoGestionPermisos contexto)
             });
         }
 
+        contexto.RegistrarAuditoria(
+            idAdministrador,
+            "Aprobar",
+            "SolicitudPermiso",
+            solicitud.Id.ToString(),
+            "Pendiente",
+            "Aprobada");
+
         await contexto.SaveChangesAsync();
 
         return new ResultadoResolucionSolicitudPermiso(
@@ -185,6 +194,14 @@ public sealed class ServicioSolicitudesPermiso(ContextoGestionPermisos contexto)
         solicitud.IdAprobador = idAdministrador;
         solicitud.FechaResolucion = DateTime.UtcNow;
         solicitud.MotivoRechazo = motivoNormalizado;
+
+        contexto.RegistrarAuditoria(
+            idAdministrador,
+            "Rechazar",
+            "SolicitudPermiso",
+            solicitud.Id.ToString(),
+            "Pendiente",
+            $"Rechazada; motivo: {motivoNormalizado}");
 
         await contexto.SaveChangesAsync();
 
