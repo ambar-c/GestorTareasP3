@@ -1,3 +1,4 @@
+using GestorTareas.Auditoria;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
 
@@ -28,6 +29,14 @@ public sealed class ServicioContrasenas(
         usuario.BloqueadoHasta = null;
 
         await servicioSesion.RevocarPorUsuarioAsync(usuario.Id);
+        contexto.RegistrarAuditoria(
+            usuario.Id,
+            "RestablecerContrasenaPropia",
+            "Usuario",
+            usuario.Id.ToString(),
+            "(ninguno)",
+            "(ninguno)");
+
         await contexto.SaveChangesAsync();
 
         return new ResultadoEstablecerContrasena(true, Array.Empty<string>());

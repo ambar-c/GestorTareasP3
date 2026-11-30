@@ -1,3 +1,4 @@
+using GestorTareas.Auditoria;
 using Microsoft.EntityFrameworkCore;
 
 namespace GestorTareas.ControlAcceso;
@@ -75,7 +76,19 @@ public sealed class ServicioUsuarios(
                 null);
         }
 
+        Rol rolAnterior = usuario.Rol;
         usuario.Rol = nuevoRol;
+        if (rolAnterior != nuevoRol)
+        {
+            contexto.RegistrarAuditoria(
+                idAdministrador,
+                "CambiarRol",
+                "Usuario",
+                usuario.Id.ToString(),
+                rolAnterior.ToString(),
+                nuevoRol.ToString());
+        }
+
         await contexto.SaveChangesAsync();
 
         return new ResultadoCambioRol(
@@ -107,7 +120,19 @@ public sealed class ServicioUsuarios(
                 null);
         }
 
+        bool estabaDesactivado = usuario.Desactivado;
         usuario.Desactivado = true;
+        if (!estabaDesactivado)
+        {
+            contexto.RegistrarAuditoria(
+                idAdministrador,
+                "Desactivar",
+                "Usuario",
+                usuario.Id.ToString(),
+                "Desactivado=false",
+                "Desactivado=true");
+        }
+
         await contexto.SaveChangesAsync();
         await servicioSesion.RevocarPorUsuarioAsync(idUsuario);
 
@@ -132,7 +157,19 @@ public sealed class ServicioUsuarios(
                 null);
         }
 
+        bool estabaDesactivado = usuario.Desactivado;
         usuario.Desactivado = false;
+        if (estabaDesactivado)
+        {
+            contexto.RegistrarAuditoria(
+                idAdministrador,
+                "Reactivar",
+                "Usuario",
+                usuario.Id.ToString(),
+                "Desactivado=true",
+                "Desactivado=false");
+        }
+
         await contexto.SaveChangesAsync();
 
         return new ResultadoCambioEstadoUsuario(
@@ -207,6 +244,15 @@ public sealed class ServicioUsuarios(
             await contexto.Database.BeginTransactionAsync();
 
         await servicioContrasenas.InvalidarContrasenaAsync(usuario);
+
+        contexto.RegistrarAuditoria(
+            idAdministrador,
+            "RestablecerContrasenaAdministrador",
+            "Usuario",
+            usuario.Id.ToString(),
+            "(ninguno)",
+            "(ninguno)");
+
         await servicioRecuperacion.EmitirCodigoAsync(usuario);
         await transaccion.CommitAsync();
 
