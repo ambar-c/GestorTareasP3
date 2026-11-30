@@ -1,0 +1,37 @@
+﻿
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  GestorTareas.Notificaciones -> D:\dev\GestorTareasP3\src\GestorTareas.Notificaciones\bin\Debug\net10.0\GestorTareas.Notificaciones.dll
+  GestorTareas.Auditoria -> D:\dev\GestorTareasP3\src\GestorTareas.Auditoria\bin\Debug\net10.0\GestorTareas.Auditoria.dll
+  GestorTareas.Documentos -> D:\dev\GestorTareasP3\src\GestorTareas.Documentos\bin\Debug\net10.0\GestorTareas.Documentos.dll
+  GestorTareas.ControlAcceso -> D:\dev\GestorTareasP3\src\GestorTareas.ControlAcceso\bin\Debug\net10.0\GestorTareas.ControlAcceso.dll
+  GestorTareas.GestionPermisos -> D:\dev\GestorTareasP3\src\GestorTareas.GestionPermisos\bin\Debug\net10.0\GestorTareas.GestionPermisos.dll
+  GestorTareas.Negocio -> D:\dev\GestorTareasP3\src\GestorTareas.Negocio\bin\Debug\net10.0\GestorTareas.Negocio.dll
+  GestorTareas.Pruebas -> D:\dev\GestorTareasP3\tests\GestorTareas.Pruebas\bin\Debug\net10.0\GestorTareas.Pruebas.dll
+Test run for D:\dev\GestorTareasP3\tests\GestorTareas.Pruebas\bin\Debug\net10.0\GestorTareas.Pruebas.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:01.55]     GestorTareas.Pruebas.Auditoria.ConsultaAuditoriaPruebas.RF_AUD_07_FiltrosCombinados_AplicaTodosConAND [FAIL]
+[xUnit.net 00:00:01.57]     
+GestorTareas.Pruebas.Auditoria.ConsultaAuditoriaPruebas.RF_AUD_07_RangoDeFechas_HastaIncluyeUltimoSegundoYExcluyeLimites [FAIL]
+  Failed GestorTareas.Pruebas.Auditoria.ConsultaAuditoriaPruebas.RF_AUD_07_FiltrosCombinados_AplicaTodosConAND [29 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: Exitoso
+Actual:   FiltroInvalido
+  Stack Trace:
+     at GestorTareas.Pruebas.Auditoria.ConsultaAuditoriaPruebas.RF_AUD_07_FiltrosCombinados_AplicaTodosConAND() in 
+D:\dev\GestorTareasP3\tests\GestorTareas.Pruebas\Auditoria\ConsultaAuditoriaPruebas.cs:line 156
+--- End of stack trace from previous location ---
+  Failed GestorTareas.Pruebas.Auditoria.ConsultaAuditoriaPruebas.RF_AUD_07_RangoDeFechas_HastaIncluyeUltimoSegundoYExcluyeLimites [1 ms]
+  Error Message:
+   Assert.Equal() Failure: Values differ
+Expected: Exitoso
+Actual:   FiltroInvalido
+  Stack Trace:
+     at GestorTareas.Pruebas.Auditoria.ConsultaAuditoriaPruebas.RF_AUD_07_RangoDeFechas_HastaIncluyeUltimoSegundoYExcluyeLimites() in 
+D:\dev\GestorTareasP3\tests\GestorTareas.Pruebas\Auditoria\ConsultaAuditoriaPruebas.cs:line 131
+--- End of stack trace from previous location ---
+
+Failed!  - Failed:     2, Passed:    21, Skipped:     0, Total:    23, Duration: 1 s - GestorTareas.Pruebas.dll (net10.0)
+
+
