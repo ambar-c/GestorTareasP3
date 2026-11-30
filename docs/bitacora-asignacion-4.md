@@ -116,3 +116,17 @@ Para la comparación usé el ejemplo de una aprobación de solicitud. En la apli
 | `ValorNuevo` | Lado nuevo del diff | Para la aprobación, guarda `Aprobada`. En Git, el diff muestra el contenido resultante. |
 
 La auditoría guarda el actor, la entidad y el cambio que ocurrió al usar la aplicación. Git guarda una versión de los archivos y la relación del commit con su historial. En los eventos de contraseña, la auditoría conserva la acción realizada y usa `[no se guarda]` para proteger los valores sensibles.
+
+## Entrada 8 — Verificación con SQL Server real después de la entrega
+
+**Fecha:** 30 de noviembre de 2026, después de entregar la asignación. El tag `asignacion-4` sigue en el commit `4257510`; no se cambió código y esta entrada solo deja constancia de la verificación que quedó pendiente en las entradas 6 y 7.
+
+**Qué hice:** No delegué esta parte al agente. Levanté `docker compose` con `docker-compose.yml` y `docker-compose.ssms.yml`, abrí la base `GestorTareas` en SSMS y recorrí los eventos con el Administrador y dos usuarios Estándar de prueba (Estándar A y Estándar B). Primero comprobé que `RegistrosAuditoria` y `__EFMigrationsHistory_Auditoria` existían. Después subí un PDF, consulté `GET /api/auditoria` y provoqué los demás eventos: aprobar y rechazar solicitudes, cambiar el rol, desactivar y reactivar, restablecimiento administrativo, cambio de contraseña con sesión, restablecimiento con código y eliminar el documento. Hice `docker compose down` sin `-v` y volví a levantar los contenedores.
+
+**Qué observé:** Cada evento dejó una fila en SQL Server con el usuario, la entidad y los valores esperados, incluyendo `Pendiente` → `Aprobada` y `Pendiente` → `Rechazada; motivo: No cumple los requisitos`. Los registros de contraseña guardaron `[no se guarda]` en ambos campos, y una búsqueda de `Clave1234`, `hash`, `salt`, `Bearer` y `eyJ` en los valores devolvió cero filas. Cambiar el rol de A a `Administrador` y de vuelta a `Estandar` dejó dos registros; repetir `Estandar` no creó otro. Con el código de recuperación de B, el primer restablecimiento dejó un registro y el segundo intento con el mismo código respondió `400` sin crear otro.
+
+La consulta respondió `200` para el Administrador, `400` con una fecha mal formada, un `usuario` que no es Guid y `desde` posterior a `hasta`, `401` sin sesión y `403` para un usuario Estándar. Con `entidad=Usuario`, un rango de fechas futuro y un `usuario` inexistente devolvió `[]`, así que los filtros sí excluyen. Los tokens anteriores dieron `401` después de desactivar a B, de restablecer su contraseña como Administrador y de cambiar la contraseña de A. El registro de la subida conservó el mismo Id después del `down` sin `-v`.
+
+**Qué tomé / qué descarté:** Tomé esto como la verificación con el proveedor real que dejé pendiente en la Entrada 6, porque la suite de 108 pruebas usa EF Core InMemory. No probé por separado si el restablecimiento con código revoca las sesiones abiertas, y la búsqueda de secretos cubre solo los patrones indicados. Vi que `fechaHora` aparece en el JSON sin la `Z` (`2026-11-30T21:47:54.9039089`). El valor guardado sí es UTC, porque es cuatro horas posterior a mi hora local, pero un cliente podría leerlo como hora local. No lo cambié porque la asignación ya estaba entregada; queda como mejora posible.
+
+Aprendí que las pruebas InMemory demuestran la lógica, pero la persistencia entre reinicios y las sesiones revocadas solo las confirmé contra SQL Server real.
