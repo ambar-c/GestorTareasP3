@@ -34,8 +34,8 @@ public sealed class ServicioContrasenas(
             "RestablecerContrasenaPropia",
             "Usuario",
             usuario.Id.ToString(),
-            "(ninguno)",
-            "(ninguno)");
+            "[no se guarda]",
+            "[no se guarda]");
 
         await contexto.SaveChangesAsync();
 

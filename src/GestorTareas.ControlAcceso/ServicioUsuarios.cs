@@ -250,8 +250,8 @@ public sealed class ServicioUsuarios(
             "RestablecerContrasenaAdministrador",
             "Usuario",
             usuario.Id.ToString(),
-            "(ninguno)",
-            "(ninguno)");
+            "[no se guarda]",
+            "[no se guarda]");
 
         await servicioRecuperacion.EmitirCodigoAsync(usuario);
         await transaccion.CommitAsync();
