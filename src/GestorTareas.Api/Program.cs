@@ -1512,6 +1512,7 @@ else
     }
 }
 
+app.MapLectura();
 app.Run();
 
 public sealed record SolicitudRegistro(
