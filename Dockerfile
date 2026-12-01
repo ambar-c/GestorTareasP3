@@ -30,6 +30,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 
 WORKDIR /app
 ENV ASPNETCORE_URLS=http://+:8080 \
+    ASPNETCORE_CONTENTROOT=/app/api \
     DOCUMENTOS_RUTA=/app/datos/documentos
 
 RUN mkdir -p /app/datos/documentos
