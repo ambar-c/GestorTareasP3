@@ -1,0 +1,188 @@
+:root {
+    --vino: #6b1f3a;
+    --vino-hover: #8a2c4f;
+    --fondo: #fff5f5;
+    --tarjeta: #fbe4e8;
+    --texto: #3b1a24;
+    --texto-suave: #7d5a65;
+    --borde: #f0cfd6;
+    --pendiente-fondo: #f6dfe4;
+    --pendiente-texto: #8a4a5a;
+    --curso-fondo: #dbe7fb;
+    --curso-texto: #2a4f9e;
+    --completada-fondo: #fbf0c9;
+    --completada-texto: #7a6410;
+    --cancelada-fondo: #e6e3e3;
+    --cancelada-texto: #5c5757;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-width: 360px;
+    background: var(--fondo);
+    color: var(--texto);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.5;
+}
+
+a {
+    color: var(--vino);
+}
+
+a:hover {
+    color: var(--vino-hover);
+}
+
+button,
+input {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+
+.boton-principal,
+.boton-secundario {
+    border: 1px solid transparent;
+    border-radius: 0.6rem;
+    padding: 0.7rem 1rem;
+    font-weight: 700;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.boton-principal {
+    background: var(--vino);
+    color: #fff;
+}
+
+.boton-principal:hover {
+    background: var(--vino-hover);
+}
+
+.boton-secundario {
+    border-color: var(--borde);
+    background: #fff;
+    color: var(--vino);
+}
+
+.boton-secundario:hover {
+    border-color: var(--vino-hover);
+    color: var(--vino-hover);
+}
+
+label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-weight: 700;
+}
+
+input[type="email"],
+input[type="password"],
+input[type="text"] {
+    width: 100%;
+    border: 1px solid var(--borde);
+    border-radius: 0.55rem;
+    padding: 0.7rem 0.8rem;
+    background: #fff;
+    color: var(--texto);
+}
+
+input:focus {
+    outline: 3px solid color-mix(in srgb, var(--vino) 20%, transparent);
+    border-color: var(--vino);
+}
+
+.campo {
+    margin-bottom: 1rem;
+}
+
+.tarjeta {
+    border: 1px solid var(--borde);
+    border-radius: 0.9rem;
+    background: var(--tarjeta);
+    padding: 1.25rem;
+}
+
+.mensaje-error {
+    margin: 0.75rem 0;
+    border-radius: 0.55rem;
+    padding: 0.7rem 0.8rem;
+    background: var(--pendiente-fondo);
+    color: var(--pendiente-texto);
+}
+
+.chip {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 0.2rem 0.65rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+}
+
+.chip.pendiente {
+    background: var(--pendiente-fondo);
+    color: var(--pendiente-texto);
+}
+
+.chip.curso {
+    background: var(--curso-fondo);
+    color: var(--curso-texto);
+}
+
+.chip.completada {
+    background: var(--completada-fondo);
+    color: var(--completada-texto);
+}
+
+.chip.cancelada {
+    background: var(--cancelada-fondo);
+    color: var(--cancelada-texto);
+}
+
+.pagina-login {
+    display: grid;
+    min-height: 100vh;
+    place-items: center;
+    padding: 1rem;
+}
+
+.tarjeta-login {
+    width: min(100%, 27rem);
+}
+
+.tarjeta-login h1 {
+    margin-top: 0;
+    color: var(--vino);
+}
+
+.tarjeta-login .boton-principal {
+    width: 100%;
+}
+
+.pagina-inicio {
+    max-width: 60rem;
+    margin: 0 auto;
+    padding: 1rem;
+}
+
+.encabezado-inicio {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.texto-suave {
+    color: var(--texto-suave);
+}
