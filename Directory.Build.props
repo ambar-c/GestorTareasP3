@@ -1,7 +1,10 @@
 <Project>
-  <!-- Fija versiones corregidas de dos paquetes que llegan por dependencia de SQL Server. -->
+  <!-- Fija versiones corregidas de paquetes que llegan por dependencia de SQL Server. -->
   <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+  </ItemGroup>
+  <!-- Api ya recibe Xml con el framework de ASP.NET; referenciarlo allí da NU1510. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'GestorTareas.Api'">
     <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.13" />
   </ItemGroup>
 </Project>
