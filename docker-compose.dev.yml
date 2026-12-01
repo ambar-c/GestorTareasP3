@@ -1,0 +1,4 @@
+services:
+  api:
+    volumes:
+      - ./src/GestorTareas.Api/wwwroot:/app/api/wwwroot

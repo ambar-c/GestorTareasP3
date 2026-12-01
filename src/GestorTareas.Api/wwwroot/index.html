@@ -2,9 +2,42 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>GestorTareasP3</title>
+    <link rel="stylesheet" href="estilos.css">
 </head>
-<body>
-    <p>Texto de prueba.</p>
+<body class="pagina-inicio">
+    <main class="tarjeta">
+        <div class="encabezado-inicio">
+            <div>
+                <h1 id="saludo">Cargando...</h1>
+                <p id="error-inicio" class="mensaje-error" role="alert" hidden></p>
+            </div>
+            <button id="boton-cerrar-sesion" class="boton-secundario" type="button">Cerrar sesión</button>
+        </div>
+    </main>
+    <script src="api.js"></script>
+    <script>
+        requerirSesion();
+
+        const saludo = document.getElementById("saludo");
+        const errorInicio = document.getElementById("error-inicio");
+        const botonCerrarSesion = document.getElementById("boton-cerrar-sesion");
+
+        botonCerrarSesion.addEventListener("click", cerrarSesion);
+
+        async function cargarUsuario() {
+            const resultado = await api("/api/yo");
+            if (!resultado.ok) {
+                errorInicio.textContent = mensajeError(resultado.datos);
+                errorInicio.hidden = false;
+                return;
+            }
+
+            saludo.textContent = `Hola, ${resultado.datos.nombre} (${resultado.datos.rol})`;
+        }
+
+        cargarUsuario();
+    </script>
 </body>
 </html>

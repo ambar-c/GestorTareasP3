@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Iniciar sesión - GestorTareasP3</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body class="pagina-login">
+    <main class="tarjeta tarjeta-login">
+        <h1>GestorTareasP3</h1>
+        <p class="texto-suave">Inicia sesión para continuar.</p>
+        <form id="formulario-login">
+            <div class="campo">
+                <label for="correo">Correo</label>
+                <input id="correo" name="correo" type="email" autocomplete="email" required>
+            </div>
+            <div class="campo">
+                <label for="contrasena">Contraseña</label>
+                <input id="contrasena" name="contrasena" type="password" autocomplete="current-password" required>
+            </div>
+            <p id="error-login" class="mensaje-error" role="alert" hidden></p>
+            <button id="boton-login" class="boton-principal" type="submit">Iniciar sesión</button>
+        </form>
+    </main>
+    <script src="api.js"></script>
+    <script>
+        if (obtenerToken()) {
+            window.location.href = "index.html";
+        }
+
+        const formularioLogin = document.getElementById("formulario-login");
+        const botonLogin = document.getElementById("boton-login");
+        const errorLogin = document.getElementById("error-login");
+
+        formularioLogin.addEventListener("submit", async (evento) => {
+            evento.preventDefault();
+            errorLogin.hidden = true;
+            botonLogin.disabled = true;
+
+            const resultado = await api("/api/login", {
+                method: "POST",
+                body: {
+                    correo: formularioLogin.correo.value,
+                    contrasena: formularioLogin.contrasena.value
+                }
+            });
+
+            if (resultado.ok && resultado.datos && resultado.datos.token) {
+                guardarSesion(resultado.datos.token);
+                window.location.href = "index.html";
+                return;
+            }
+
+            errorLogin.textContent = mensajeError(resultado.datos);
+            errorLogin.hidden = false;
+            botonLogin.disabled = false;
+        });
+    </script>
+</body>
+</html>
