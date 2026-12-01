@@ -25,6 +25,14 @@ public sealed record ResultadoComentarTarea(
 
 public sealed class ServicioTareas(NegocioDbContext contexto)
 {
+    public async Task<IReadOnlyList<Prioridad>> ListarPrioridadesAsync()
+    {
+        return await contexto.Prioridades
+            .AsNoTracking()
+            .OrderBy(prioridad => prioridad.Nivel)
+            .ToListAsync();
+    }
+
     public async Task<ResultadoOperacionTarea> CrearAsync(
         Guid idUsuario,
         bool esAdministrador,

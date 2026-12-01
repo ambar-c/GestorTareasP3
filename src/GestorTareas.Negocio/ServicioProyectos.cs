@@ -42,6 +42,11 @@ public sealed record ResultadoProgresoProyecto(
     string? Error,
     ProgresoProyecto? Progreso);
 
+public sealed record ResultadoObtenerProyecto(
+    EstadoConsultaProyecto Estado,
+    string? Error,
+    Proyecto? Proyecto);
+
 public enum EstadoAsignarCiudadProyecto
 {
     Exitoso,
@@ -108,6 +113,65 @@ public sealed class ServicioProyectos(
         await contexto.SaveChangesAsync();
 
         return new ResultadoCrearProyecto(EstadoCrearProyecto.Exitoso, null, proyecto);
+    }
+
+    public async Task<PaginaResultado<Proyecto>> ListarAsync(
+        Guid idUsuario,
+        bool esAdministrador,
+        int pagina,
+        int tamano)
+    {
+        pagina = Math.Clamp(pagina, 1, int.MaxValue);
+        tamano = Math.Clamp(tamano, 1, Paginacion.Maximo);
+
+        IQueryable<Proyecto> consulta = contexto.Proyectos.AsNoTracking();
+        if (!esAdministrador)
+        {
+            consulta = consulta.Where(proyecto => proyecto.UsuarioCreadorId == idUsuario);
+        }
+
+        int total = await consulta.CountAsync();
+        long desplazamiento = ((long)pagina - 1) * tamano;
+        int salto = (int)Math.Min(desplazamiento, int.MaxValue);
+        List<Proyecto> elementos = await consulta
+            .OrderByDescending(proyecto => proyecto.FechaCreacion)
+            .ThenBy(proyecto => proyecto.Id)
+            .Skip(salto)
+            .Take(tamano)
+            .ToListAsync();
+
+        return new PaginaResultado<Proyecto>(pagina, tamano, total, elementos);
+    }
+
+    public async Task<ResultadoObtenerProyecto> ObtenerAsync(
+        Guid idUsuario,
+        bool esAdministrador,
+        Guid idProyecto)
+    {
+        Proyecto? proyecto = await contexto.Proyectos
+            .AsNoTracking()
+            .SingleOrDefaultAsync(proyecto => proyecto.Id == idProyecto);
+
+        if (proyecto is null)
+        {
+            return new ResultadoObtenerProyecto(
+                EstadoConsultaProyecto.NoEncontrado,
+                "El proyecto no existe.",
+                null);
+        }
+
+        if (!esAdministrador && proyecto.UsuarioCreadorId != idUsuario)
+        {
+            return new ResultadoObtenerProyecto(
+                EstadoConsultaProyecto.SinPermiso,
+                "No tienes permiso para consultar el progreso del proyecto.",
+                null);
+        }
+
+        return new ResultadoObtenerProyecto(
+            EstadoConsultaProyecto.Exitoso,
+            null,
+            proyecto);
     }
 
     public async Task<ResultadoProgresoProyecto> ObtenerProgresoAsync(
