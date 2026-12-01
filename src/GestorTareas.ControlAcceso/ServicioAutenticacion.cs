@@ -41,6 +41,12 @@ public sealed class ServicioAutenticacion(
                 errores: [MensajeBloqueo]);
         }
 
+        if (usuario.BloqueadoHasta.HasValue)
+        {
+            usuario.FallosInicioSesion = 0;
+            usuario.BloqueadoHasta = null;
+        }
+
         bool contrasenaCorrecta = HasheadorContrasena.Verificar(
             contrasena!,
             usuario.Sal,
