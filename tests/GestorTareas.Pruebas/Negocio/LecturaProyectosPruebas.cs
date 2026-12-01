@@ -57,7 +57,7 @@ public class LecturaProyectosPruebas
 
         // Verificar
         Assert.Equal(2, paginaUno.Elementos.Count);
-        Assert.Equal(1, paginaTres.Elementos.Count);
+        Assert.Single(paginaTres.Elementos);
         Assert.Equal(5, paginaUno.Total);
         Assert.Equal(5, paginaTres.Total);
     }
