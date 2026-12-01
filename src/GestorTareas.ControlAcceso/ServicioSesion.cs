@@ -12,6 +12,12 @@ public sealed class ServicioSesion(ContextoControlAcceso contexto)
         DateTime emision = DateTime.UtcNow;
         DateTime vencimiento = emision.AddMinutes(MinutosVigencia);
 
+        List<Sesion> sesionesParaEliminar = await contexto.Sesiones
+            .Where(sesion => sesion.UsuarioId == idUsuario
+                && (sesion.Revocada || sesion.FechaVencimiento <= emision))
+            .ToListAsync();
+        contexto.Sesiones.RemoveRange(sesionesParaEliminar);
+
         contexto.Sesiones.Add(new Sesion
         {
             Id = Guid.NewGuid(),
