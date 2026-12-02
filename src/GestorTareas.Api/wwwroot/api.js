@@ -33,12 +33,14 @@ function formatearFecha(texto) {
     return fecha ? fecha.toLocaleString("es-DO") : "";
 }
 
-// Ejecuta una petición relativa a la API.
-async function api(ruta, opciones = {}) {
+// Prepara una petición autenticada sin alterar los datos multipart.
+function crearConfiguracionApi(opciones = {}) {
     const configuracion = { ...opciones, headers: { ...(opciones.headers || {}) } };
     const token = obtenerToken();
 
-    if (configuracion.body && typeof configuracion.body === "object") {
+    if (configuracion.body instanceof FormData) {
+        // El navegador agrega automáticamente el Content-Type con su boundary.
+    } else if (configuracion.body && typeof configuracion.body === "object") {
         configuracion.body = JSON.stringify(configuracion.body);
         configuracion.headers["Content-Type"] = "application/json";
     }
@@ -46,28 +48,63 @@ async function api(ruta, opciones = {}) {
     if (token) {
         configuracion.headers.Authorization = `Bearer ${token}`;
     }
+    return configuracion;
+}
 
-    const respuesta = await fetch(ruta, configuracion);
-    const texto = await respuesta.text();
-    let datos = null;
-
-    if (texto) {
-        try {
-            datos = JSON.parse(texto);
-        } catch {
-            datos = null;
-        }
-    }
-
+// Aplica el comportamiento común cuando la sesión ya no es válida.
+function procesarRespuestaNoAutorizada(ruta, respuesta) {
     if (respuesta.status === 401 && ruta !== "/api/login") {
         cerrarSesionLocal();
         window.location.href = "login.html";
     }
+}
+
+// Lee una respuesta JSON sin fallar cuando el cuerpo está vacío o no es JSON.
+async function leerRespuestaJson(respuesta) {
+    const texto = await respuesta.text();
+    if (!texto) {
+        return null;
+    }
+    try {
+        return JSON.parse(texto);
+    } catch {
+        return null;
+    }
+}
+
+// Ejecuta una petición relativa a la API.
+async function api(ruta, opciones = {}) {
+    const configuracion = crearConfiguracionApi(opciones);
+
+    const respuesta = await fetch(ruta, configuracion);
+    const datos = await leerRespuestaJson(respuesta);
+    procesarRespuestaNoAutorizada(ruta, respuesta);
 
     return {
         ok: respuesta.ok,
         estado: respuesta.status,
         datos
+    };
+}
+
+// Ejecuta una petición cuya respuesta exitosa es un archivo.
+async function apiArchivo(ruta, opciones = {}) {
+    const respuesta = await fetch(ruta, crearConfiguracionApi(opciones));
+    procesarRespuestaNoAutorizada(ruta, respuesta);
+    if (respuesta.ok) {
+        return { ok: true, estado: respuesta.status, datos: await respuesta.blob() };
+    }
+    return { ok: false, estado: respuesta.status, datos: await leerRespuestaJson(respuesta) };
+}
+
+// Ejecuta una petición cuyo éxito no contiene cuerpo, conservando los errores JSON.
+async function apiSinContenido(ruta, opciones = {}) {
+    const respuesta = await fetch(ruta, crearConfiguracionApi(opciones));
+    procesarRespuestaNoAutorizada(ruta, respuesta);
+    return {
+        ok: respuesta.ok,
+        estado: respuesta.status,
+        datos: respuesta.ok ? null : await leerRespuestaJson(respuesta)
     };
 }
 
