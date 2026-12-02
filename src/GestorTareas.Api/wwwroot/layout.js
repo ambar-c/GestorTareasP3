@@ -22,7 +22,8 @@ async function montarLayout(paginaActiva) {
     const navegacion = document.createElement("nav");
     navegacion.className = "navegacion";
     const enlaces = [
-        { pagina: "proyectos", texto: "Proyectos", href: "index.html" }
+        { pagina: "proyectos", texto: "Proyectos", href: "index.html" },
+        { pagina: "mis tareas", texto: "Mis tareas", href: "mis-tareas.html" }
     ];
 
     for (const enlace of enlaces) {
