@@ -17,11 +17,14 @@
         let prioridades = [];
         let mapaPrioridades = new Map();
         let usuarios = new Map();
+        let usuariosActivos = [];
         let filtroEstado = "";
         let filtroPrioridad = "";
         let principal;
         let datosProyecto;
         let datosProgreso;
+        let esGestor = false;
+        let areaMensajes;
 
         const nombresEstados = {
             Pendiente: "Pendiente",
@@ -77,10 +80,14 @@
                 crearElemento("span", `Progreso: ${datosProgreso.completadas} de ${datosProgreso.total} (${datosProgreso.porcentajeCompletado} %)`, "chip-informativo"),
                 crearElemento("span", `Tareas: ${datosProgreso.total}`, "chip-informativo")
             );
-            if (datosProyecto.ciudad) {
-                const ciudad = crearElemento("span", `Ciudad: ${datosProyecto.ciudad}`, "chip-informativo");
-                contenedor.append(ciudad);
+            const ciudad = crearElemento("span", datosProyecto.ciudad ? `Ciudad: ${datosProyecto.ciudad}` : "Sin ciudad", "chip-informativo");
+            if (esGestor) {
+                const editar = crearElemento("button", "Editar", "boton-chip");
+                editar.type = "button";
+                editar.addEventListener("click", abrirModalCiudad);
+                ciudad.append(document.createTextNode(" "), editar);
             }
+            contenedor.append(ciudad);
             return contenedor;
         }
 
@@ -163,6 +170,22 @@
             return filtros;
         }
 
+        function limpiarMensaje() {
+            if (areaMensajes) {
+                areaMensajes.textContent = "";
+                areaMensajes.hidden = true;
+                areaMensajes.className = "mensaje-accion";
+            }
+        }
+
+        function mostrarMensaje(texto, esError = false) {
+            if (areaMensajes) {
+                areaMensajes.textContent = texto;
+                areaMensajes.className = esError ? "mensaje-error" : "mensaje-accion";
+                areaMensajes.hidden = false;
+            }
+        }
+
         function obtenerResponsable(tarea) {
             if (tarea.usuarioAsignadoId === null) {
                 return "Sin asignar";
@@ -176,12 +199,231 @@
             return "Otro usuario";
         }
 
+        function cerrarModal(fondo, cerrarConEscape) {
+            document.removeEventListener("keydown", cerrarConEscape);
+            fondo.remove();
+        }
+
+        function prepararModal() {
+            const fondo = crearElemento("div", undefined, "modal-fondo");
+            fondo.setAttribute("role", "dialog");
+            fondo.setAttribute("aria-modal", "true");
+            const modal = crearElemento("section", undefined, "modal");
+            fondo.append(modal);
+            const cerrarConEscape = (evento) => {
+                if (evento.key === "Escape") {
+                    cerrarModal(fondo, cerrarConEscape);
+                }
+            };
+            document.addEventListener("keydown", cerrarConEscape);
+            fondo.addEventListener("click", (evento) => {
+                if (evento.target === fondo) {
+                    cerrarModal(fondo, cerrarConEscape);
+                }
+            });
+            document.body.append(fondo);
+            return { fondo, modal, cerrarConEscape };
+        }
+
+        function crearAccionesModal(cancelar, enviar) {
+            const acciones = crearElemento("div", undefined, "acciones-modal");
+            cancelar.classList.add("boton-secundario");
+            cancelar.type = "button";
+            enviar.classList.add("boton-principal");
+            enviar.type = "submit";
+            acciones.append(cancelar, enviar);
+            return acciones;
+        }
+
+        function abrirModalNuevaTarea() {
+            limpiarMensaje();
+            const modalPreparado = prepararModal();
+            const modal = modalPreparado.modal;
+            const formulario = crearElemento("form");
+            const titulo = crearElemento("h2", "Nueva tarea");
+            const campoTitulo = crearElemento("div", undefined, "campo");
+            const etiquetaTitulo = crearElemento("label", "Título");
+            const entradaTitulo = document.createElement("input");
+            entradaTitulo.type = "text";
+            entradaTitulo.name = "titulo";
+            entradaTitulo.required = true;
+            entradaTitulo.maxLength = 150;
+            etiquetaTitulo.htmlFor = "titulo-tarea";
+            entradaTitulo.id = "titulo-tarea";
+            campoTitulo.append(etiquetaTitulo, entradaTitulo);
+
+            const campoPrioridad = crearElemento("div", undefined, "campo");
+            const etiquetaPrioridad = crearElemento("label", "Prioridad");
+            const selectPrioridad = document.createElement("select");
+            selectPrioridad.required = true;
+            selectPrioridad.id = "prioridad-tarea";
+            etiquetaPrioridad.htmlFor = selectPrioridad.id;
+            const opcionInicial = crearElemento("option", "Selecciona una prioridad");
+            opcionInicial.value = "";
+            opcionInicial.disabled = true;
+            opcionInicial.selected = true;
+            selectPrioridad.append(opcionInicial);
+            for (const prioridad of prioridades) {
+                const opcion = crearElemento("option", prioridad.nombre);
+                opcion.value = prioridad.id;
+                selectPrioridad.append(opcion);
+            }
+            campoPrioridad.append(etiquetaPrioridad, selectPrioridad);
+            const error = crearElemento("p", undefined, "mensaje-error");
+            error.setAttribute("role", "alert");
+            error.hidden = true;
+            const cancelar = crearElemento("button", "Cancelar");
+            const enviar = crearElemento("button", "Crear tarea");
+            formulario.append(campoTitulo, campoPrioridad, error, crearAccionesModal(cancelar, enviar));
+            modal.append(titulo, formulario);
+            cancelar.addEventListener("click", () => cerrarModal(modalPreparado.fondo, modalPreparado.cerrarConEscape));
+            formulario.addEventListener("submit", async (evento) => {
+                evento.preventDefault();
+                limpiarMensaje();
+                error.hidden = true;
+                enviar.disabled = true;
+                const resultado = await api(`/api/proyectos/${encodeURIComponent(idProyecto)}/tareas`, {
+                    method: "POST",
+                    body: {
+                        titulo: entradaTitulo.value,
+                        idPrioridad: selectPrioridad.value
+                    }
+                });
+                if (resultado.estado === 201) {
+                    cerrarModal(modalPreparado.fondo, modalPreparado.cerrarConEscape);
+                    await recargarResumen();
+                    await cargarTareas();
+                    mostrarMensaje("Tarea creada.");
+                    return;
+                }
+                error.textContent = mensajeError(resultado.datos);
+                error.hidden = false;
+                enviar.disabled = false;
+            });
+            entradaTitulo.focus();
+        }
+
+        function abrirModalAsignar(tarea) {
+            limpiarMensaje();
+            if (usuarioActual.rol !== "Administrador") {
+                asignarResponsable(tarea.id, usuarioActual.id);
+                return;
+            }
+            const modalPreparado = prepararModal();
+            const modal = modalPreparado.modal;
+            const formulario = crearElemento("form");
+            const titulo = crearElemento("h2", "Asignar responsable");
+            const campo = crearElemento("div", undefined, "campo");
+            const etiqueta = crearElemento("label", "Usuario");
+            const select = document.createElement("select");
+            select.required = true;
+            select.id = "responsable-tarea";
+            etiqueta.htmlFor = select.id;
+            for (const usuario of usuariosActivos) {
+                const opcion = crearElemento("option", `${usuario.nombre} (${usuario.correo})`);
+                opcion.value = usuario.id;
+                select.append(opcion);
+            }
+            campo.append(etiqueta, select);
+            const error = crearElemento("p", undefined, "mensaje-error");
+            error.setAttribute("role", "alert");
+            error.hidden = true;
+            const cancelar = crearElemento("button", "Cancelar");
+            const enviar = crearElemento("button", "Asignar");
+            formulario.append(campo, error, crearAccionesModal(cancelar, enviar));
+            modal.append(titulo, formulario);
+            cancelar.addEventListener("click", () => cerrarModal(modalPreparado.fondo, modalPreparado.cerrarConEscape));
+            formulario.addEventListener("submit", async (evento) => {
+                evento.preventDefault();
+                error.hidden = true;
+                enviar.disabled = true;
+                const resultado = await api(`/api/tareas/${encodeURIComponent(tarea.id)}/responsable`, {
+                    method: "PUT",
+                    body: { idResponsable: select.value }
+                });
+                if (resultado.ok) {
+                    cerrarModal(modalPreparado.fondo, modalPreparado.cerrarConEscape);
+                    await cargarTareas();
+                    mostrarMensaje("Responsable actualizado.");
+                    return;
+                }
+                error.textContent = mensajeError(resultado.datos);
+                error.hidden = false;
+                enviar.disabled = false;
+            });
+            select.focus();
+        }
+
+        async function asignarResponsable(idTarea, idResponsable) {
+            const resultado = await api(`/api/tareas/${encodeURIComponent(idTarea)}/responsable`, {
+                method: "PUT",
+                body: { idResponsable }
+            });
+            if (resultado.ok) {
+                await cargarTareas();
+                mostrarMensaje("Tarea asignada.");
+            } else {
+                mostrarMensaje(mensajeError(resultado.datos), true);
+            }
+        }
+
+        function abrirModalCiudad() {
+            limpiarMensaje();
+            const modalPreparado = prepararModal();
+            const modal = modalPreparado.modal;
+            const formulario = crearElemento("form");
+            const titulo = crearElemento("h2", "Editar ciudad");
+            const campo = crearElemento("div", undefined, "campo");
+            const etiqueta = crearElemento("label", "Ciudad");
+            const entrada = document.createElement("input");
+            entrada.type = "text";
+            entrada.required = true;
+            entrada.minLength = 1;
+            entrada.maxLength = 100;
+            entrada.value = datosProyecto.ciudad ?? "";
+            entrada.id = "ciudad-proyecto";
+            etiqueta.htmlFor = entrada.id;
+            campo.append(etiqueta, entrada);
+            const error = crearElemento("p", undefined, "mensaje-error");
+            error.setAttribute("role", "alert");
+            error.hidden = true;
+            const cancelar = crearElemento("button", "Cancelar");
+            const enviar = crearElemento("button", "Guardar");
+            formulario.append(campo, error, crearAccionesModal(cancelar, enviar));
+            modal.append(titulo, formulario);
+            cancelar.addEventListener("click", () => cerrarModal(modalPreparado.fondo, modalPreparado.cerrarConEscape));
+            formulario.addEventListener("submit", async (evento) => {
+                evento.preventDefault();
+                error.hidden = true;
+                enviar.disabled = true;
+                const resultado = await api(`/api/proyectos/${encodeURIComponent(idProyecto)}/ciudad`, {
+                    method: "PUT",
+                    body: { ciudad: entrada.value }
+                });
+                if (resultado.ok) {
+                    datosProyecto.ciudad = resultado.datos.ciudad;
+                    cerrarModal(modalPreparado.fondo, modalPreparado.cerrarConEscape);
+                    await recargarChipsYClima();
+                    mostrarMensaje("Ciudad actualizada.");
+                    return;
+                }
+                error.textContent = mensajeError(resultado.datos);
+                error.hidden = false;
+                enviar.disabled = false;
+            });
+            entrada.focus();
+        }
+
         function crearTablaTareas(tareas) {
             const contenedor = crearElemento("div", undefined, "tabla-contenedor");
             const tabla = crearElemento("table", undefined, "tabla");
             const encabezado = crearElemento("thead");
             const filaEncabezado = crearElemento("tr");
-            for (const texto of ["Título", "Prioridad", "Responsable", "Estado"]) {
+            const columnas = ["Título", "Prioridad", "Responsable", "Estado"];
+            if (esGestor) {
+                columnas.push("Acciones");
+            }
+            for (const texto of columnas) {
                 filaEncabezado.append(crearElemento("th", texto));
             }
             encabezado.append(filaEncabezado);
@@ -203,6 +445,16 @@
                 const estado = crearElemento("td");
                 estado.append(crearChipEstado(tarea.estado));
                 fila.append(estado);
+                if (esGestor) {
+                    const acciones = crearElemento("td");
+                    if (tarea.estado === "Pendiente" || tarea.estado === "EnProgreso") {
+                        const asignar = crearElemento("button", usuarioActual.rol === "Administrador" ? "Asignar" : "Asignarme", "boton-secundario boton-pequeno");
+                        asignar.type = "button";
+                        asignar.addEventListener("click", () => abrirModalAsignar(tarea));
+                        acciones.append(asignar);
+                    }
+                    fila.append(acciones);
+                }
                 cuerpo.append(fila);
             }
             tabla.append(cuerpo);
@@ -212,7 +464,18 @@
 
         async function cargarTareas() {
             const panel = document.getElementById("panel-tareas");
-            panel.replaceChildren(crearElemento("h2", "Tareas"), crearFiltros());
+            const encabezado = crearElemento("div", undefined, "encabezado-seccion");
+            encabezado.append(crearElemento("h2", "Tareas"));
+            if (esGestor) {
+                const nuevaTarea = crearElemento("button", "Nueva tarea", "boton-principal");
+                nuevaTarea.type = "button";
+                nuevaTarea.addEventListener("click", abrirModalNuevaTarea);
+                encabezado.append(nuevaTarea);
+            }
+            areaMensajes = crearElemento("p", undefined, "mensaje-accion");
+            areaMensajes.setAttribute("role", "status");
+            areaMensajes.hidden = true;
+            panel.replaceChildren(encabezado, areaMensajes, crearFiltros());
             const lista = crearElemento("div");
             const paginacion = crearElemento("div", undefined, "paginacion");
             const parametros = new URLSearchParams({
@@ -275,6 +538,26 @@
             return `${resultado.datos.clima.temperatura} °C, ${resultado.datos.clima.descripcion}`;
         }
 
+        async function recargarChipsYClima() {
+            const chips = await crearChipsInformativos();
+            const clima = await cargarClima();
+            if (clima) {
+                chips.append(crearElemento("span", clima, "chip-informativo"));
+            }
+            principal.querySelector(".chips-informativos").replaceWith(chips);
+        }
+
+        async function recargarResumen() {
+            const progresoResultado = await api(`/api/proyectos/${encodeURIComponent(idProyecto)}/progreso`);
+            if (!progresoResultado.ok) {
+                mostrarMensaje(mensajeError(progresoResultado.datos), true);
+                return;
+            }
+            datosProgreso = progresoResultado.datos;
+            await recargarChipsYClima();
+            principal.querySelector(".resumen-proyecto").replaceWith(crearResumen(datosProgreso));
+        }
+
         async function iniciarPagina() {
             const resultadoLayout = await montarLayout("Proyectos");
             usuarioActual = resultadoLayout.usuario;
@@ -300,6 +583,8 @@
                 return;
             }
             datosProyecto = proyectoResultado.datos;
+            esGestor = usuarioActual.id === datosProyecto.usuarioCreadorId
+                || usuarioActual.rol === "Administrador";
 
             const progresoResultado = await api(`/api/proyectos/${encodeURIComponent(idProyecto)}/progreso`);
             if (!progresoResultado.ok) {
@@ -314,6 +599,7 @@
                 const usuariosResultado = await api("/api/usuarios");
                 if (usuariosResultado.ok && Array.isArray(usuariosResultado.datos)) {
                     usuarios = new Map(usuariosResultado.datos.map((usuario) => [usuario.id, usuario.nombre]));
+                    usuariosActivos = usuariosResultado.datos.filter((usuario) => usuario.activo && !usuario.desactivado);
                 }
             }
             const prioridadesResultado = await api("/api/prioridades");
@@ -325,7 +611,7 @@
             principal.append(crearCabecera(), crearChipsInformativos(), crearResumen(datosProgreso));
             const clima = await cargarClima();
             if (clima) {
-                principal.querySelector(".chips-informativos").append(crearElemento("span", `Clima: ${clima}`, "chip-informativo"));
+                principal.querySelector(".chips-informativos").append(crearElemento("span", clima, "chip-informativo"));
             }
             const panelTareas = crearElemento("section", undefined, "panel-tareas");
             panelTareas.id = "panel-tareas";

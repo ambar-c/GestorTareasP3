@@ -407,6 +407,20 @@ body:has(.barra-lateral) {
     background: var(--tarjeta);
 }
 
+.boton-chip {
+    border: 1px solid var(--vino);
+    border-radius: 0.4rem;
+    padding: 0.2rem 0.5rem;
+    background: #fff;
+    color: var(--vino);
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.boton-chip:hover {
+    background: var(--fondo);
+}
+
 .resumen-proyecto {
     margin: 1.5rem 0;
 }
@@ -414,6 +428,30 @@ body:has(.barra-lateral) {
 .resumen-proyecto h2,
 .panel-tareas h2 {
     color: var(--vino);
+}
+
+.encabezado-seccion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.encabezado-seccion h2 {
+    margin-bottom: 0.75rem;
+}
+
+.mensaje-accion {
+    margin: 0.5rem 0 1rem;
+    border-radius: 0.55rem;
+    padding: 0.7rem 0.8rem;
+    background: var(--completada-fondo);
+    color: var(--completada-texto);
+}
+
+.boton-pequeno {
+    padding: 0.4rem 0.7rem;
 }
 
 .barra-progreso {
@@ -494,6 +532,15 @@ body:has(.barra-lateral) {
 .modal h2 {
     margin-top: 0;
     color: var(--vino);
+}
+
+.modal select {
+    width: 100%;
+    border: 1px solid var(--borde);
+    border-radius: 0.55rem;
+    padding: 0.7rem 0.8rem;
+    background: #fff;
+    color: var(--texto);
 }
 
 .acciones-modal {
