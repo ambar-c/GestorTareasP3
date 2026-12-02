@@ -117,6 +117,59 @@ public class LecturaProyectosPruebas
     }
 
     [Fact]
+    public async Task Lectura_ProgresoProyecto_PropioDevuelveCiudad()
+    {
+        Guid creador = Guid.NewGuid();
+        using var contexto = CrearContexto();
+        Proyecto proyecto = CrearProyecto(creador, "Proyecto");
+        proyecto.Ciudad = "Córdoba";
+        contexto.Proyectos.Add(proyecto);
+        await contexto.SaveChangesAsync();
+        var servicio = new ServicioProyectos(contexto, CrearServicioPermisos());
+
+        ResultadoProgresoProyecto resultado = await servicio.ObtenerProgresoAsync(
+            creador, false, proyecto.Id);
+
+        Assert.Equal(EstadoConsultaProyecto.Exitoso, resultado.Estado);
+        Assert.Equal("Córdoba", resultado.Ciudad);
+    }
+
+    [Fact]
+    public async Task Lectura_ProgresoProyecto_SinCiudadDevuelveCiudadNula()
+    {
+        Guid creador = Guid.NewGuid();
+        using var contexto = CrearContexto();
+        Proyecto proyecto = CrearProyecto(creador, "Proyecto");
+        contexto.Proyectos.Add(proyecto);
+        await contexto.SaveChangesAsync();
+        var servicio = new ServicioProyectos(contexto, CrearServicioPermisos());
+
+        ResultadoProgresoProyecto resultado = await servicio.ObtenerProgresoAsync(
+            creador, false, proyecto.Id);
+
+        Assert.Equal(EstadoConsultaProyecto.Exitoso, resultado.Estado);
+        Assert.Null(resultado.Ciudad);
+    }
+
+    [Fact]
+    public async Task Lectura_ProgresoProyecto_AjenoConCiudadDevuelveSinPermiso()
+    {
+        Guid creador = Guid.NewGuid();
+        using var contexto = CrearContexto();
+        Proyecto proyecto = CrearProyecto(creador, "Proyecto");
+        proyecto.Ciudad = "Córdoba";
+        contexto.Proyectos.Add(proyecto);
+        await contexto.SaveChangesAsync();
+        var servicio = new ServicioProyectos(contexto, CrearServicioPermisos());
+
+        ResultadoProgresoProyecto resultado = await servicio.ObtenerProgresoAsync(
+            Guid.NewGuid(), false, proyecto.Id);
+
+        Assert.Equal(EstadoConsultaProyecto.SinPermiso, resultado.Estado);
+        Assert.Null(resultado.Ciudad);
+    }
+
+    [Fact]
     public void Lectura_Paginacion_ValidaPorDefectoYRechazaValoresInvalidos()
     {
         // Preparar: los valores llegan directamente al validador

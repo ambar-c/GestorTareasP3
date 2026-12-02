@@ -26,7 +26,18 @@ public class ArquitecturaReportesPruebas
 
         // Verificar
         Assert.DoesNotContain(".GroupBy(", contenidoProgram);
-        Assert.DoesNotContain("SolicitudesPermiso.AsNoTracking", contenidoProgram);
-        Assert.DoesNotContain("Tareas.AsNoTracking", contenidoProgram);
+        Assert.DoesNotContain("ToListAsync", contenidoProgram);
+        Assert.DoesNotContain("AsNoTracking", contenidoProgram);
+        Assert.DoesNotContain("SingleOrDefaultAsync", contenidoProgram);
+        Assert.DoesNotContain("FirstOrDefaultAsync", contenidoProgram);
+        Assert.DoesNotContain("AnyAsync", contenidoProgram);
+        Assert.DoesNotContain("CountAsync", contenidoProgram);
+        Assert.DoesNotMatch(
+            @"\([^)]*\bContexto[A-Za-z0-9_]*\b[^)]*\)\s*=>",
+            contenidoProgram);
+
+        // Las migraciones del arranque usan los DbContext únicamente para MigrateAsync;
+        // no son consultas de endpoints y quedan fuera de esta regla.
+        Assert.Contains("MigrateAsync", contenidoProgram);
     }
 }

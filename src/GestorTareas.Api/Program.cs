@@ -52,6 +52,7 @@ builder.Services.AddHttpClient<IServicioClima, ServicioClima>(cliente =>
     cliente.Timeout = TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<IColaCorreos, ColaCorreos>();
 builder.Services.AddScoped<ServicioNotificaciones>();
+builder.Services.AddScoped<ServicioCorreos>();
 
 string? rutaDocumentos = builder.Configuration["DOCUMENTOS_RUTA"];
 if (string.IsNullOrWhiteSpace(rutaDocumentos))
@@ -775,7 +776,6 @@ app.MapGet("/api/proyectos/{id:guid}/resumen", async (
     Guid id,
     ClaimsPrincipal usuarioAutenticado,
     ServicioProyectos servicioProyectos,
-    NegocioDbContext contexto,
     IServicioClima servicioClima) =>
 {
     if (!Guid.TryParse(
@@ -802,11 +802,7 @@ app.MapGet("/api/proyectos/{id:guid}/resumen", async (
         };
     }
 
-    Proyecto? proyecto = await contexto.Proyectos
-        .AsNoTracking()
-        .SingleOrDefaultAsync(proyecto => proyecto.Id == id);
-
-    if (proyecto?.Ciudad is null)
+    if (resultadoProgreso.Ciudad is null)
     {
         return Results.Ok(new
         {
@@ -815,7 +811,7 @@ app.MapGet("/api/proyectos/{id:guid}/resumen", async (
         });
     }
 
-    ResultadoClima resultadoClima = await servicioClima.ObtenerClimaActualAsync(proyecto.Ciudad);
+    ResultadoClima resultadoClima = await servicioClima.ObtenerClimaActualAsync(resultadoProgreso.Ciudad);
     return resultadoClima.Estado switch
     {
         EstadoClima.Exitoso => Results.Ok(new
@@ -1358,34 +1354,10 @@ app.MapGet("/api/reportes/progreso-tareas", async (
 })
     .RequireAuthorization(Politicas.Autenticado);
 
-app.MapGet("/api/correos", async (ContextoNotificaciones contexto) =>
+app.MapGet("/api/correos", async (ServicioCorreos servicioCorreos) =>
 {
-    var correos = await contexto.CorreosEnCola
-        .OrderByDescending(correo => correo.FechaCreacion)
-        .Select(correo => new
-        {
-            correo.Id,
-            correo.Destinatario,
-            correo.Asunto,
-            correo.Estado,
-            correo.Intentos,
-            correo.FechaCreacion,
-            correo.FechaEnvio,
-            correo.UltimoError
-        })
-        .ToListAsync();
-
-    return Results.Ok(correos.Select(correo => new
-    {
-        id = correo.Id,
-        destinatario = correo.Destinatario,
-        asunto = correo.Asunto,
-        estado = correo.Estado.ToString(),
-        intentos = correo.Intentos,
-        fechaCreacion = correo.FechaCreacion,
-        fechaEnvio = correo.FechaEnvio,
-        ultimoError = correo.UltimoError
-    }));
+    IReadOnlyList<CorreoListado> correos = await servicioCorreos.ListarAsync();
+    return Results.Ok(correos);
 })
     .RequireAuthorization(Politicas.Administrador);
 
