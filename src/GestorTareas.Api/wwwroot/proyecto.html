@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Proyecto - GestorTareasP3</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+    <script src="api.js"></script>
+    <script src="layout.js"></script>
+    <script>
+        const TAMANO_PAGINA = 8;
+        const idProyecto = new URLSearchParams(window.location.search).get("id");
+        let paginaActual = 1;
+        let usuarioActual;
+        let prioridades = [];
+        let mapaPrioridades = new Map();
+        let usuarios = new Map();
+        let filtroEstado = "";
+        let filtroPrioridad = "";
+        let principal;
+        let datosProyecto;
+        let datosProgreso;
+
+        const nombresEstados = {
+            Pendiente: "Pendiente",
+            EnProgreso: "En curso",
+            Completada: "Completada",
+            Cancelada: "Cancelada"
+        };
+
+        function crearElemento(tag, texto, clase) {
+            const elemento = document.createElement(tag);
+            if (texto !== undefined) {
+                elemento.textContent = texto;
+            }
+            if (clase) {
+                elemento.className = clase;
+            }
+            return elemento;
+        }
+
+        function mostrarError(contenedor, datos) {
+            contenedor.textContent = mensajeError(datos);
+            contenedor.className = "mensaje-error";
+            contenedor.hidden = false;
+        }
+
+        function crearChipEstado(estado) {
+            const chip = crearElemento("span", nombresEstados[estado] ?? estado, "chip");
+            const clases = {
+                Pendiente: "pendiente",
+                EnProgreso: "curso",
+                Completada: "completada",
+                Cancelada: "cancelada"
+            };
+            if (clases[estado]) {
+                chip.classList.add(clases[estado]);
+            }
+            return chip;
+        }
+
+        function crearCabecera() {
+            const cabecera = crearElemento("header", undefined, "cabecera-proyecto");
+            const volver = crearElemento("a", "← Proyectos", "enlace-volver");
+            volver.href = "index.html";
+            const titulo = crearElemento("h1", datosProyecto.nombre);
+            const fecha = crearElemento("p", `Creado el ${new Date(datosProyecto.fechaCreacion).toLocaleDateString("es-ES")}`, "texto-suave");
+            cabecera.append(volver, titulo, fecha);
+            return cabecera;
+        }
+
+        function crearChipsInformativos() {
+            const contenedor = crearElemento("div", undefined, "chips-informativos");
+            contenedor.append(
+                crearElemento("span", `Progreso: ${datosProgreso.completadas} de ${datosProgreso.total} (${datosProgreso.porcentajeCompletado} %)`, "chip-informativo"),
+                crearElemento("span", `Tareas: ${datosProgreso.total}`, "chip-informativo")
+            );
+            if (datosProyecto.ciudad) {
+                const ciudad = crearElemento("span", `Ciudad: ${datosProyecto.ciudad}`, "chip-informativo");
+                contenedor.append(ciudad);
+            }
+            return contenedor;
+        }
+
+        function crearResumen(progreso) {
+            const resumen = crearElemento("section", undefined, "tarjeta resumen-proyecto");
+            resumen.append(crearElemento("h2", "Resumen por estado"));
+            const barra = crearElemento("div", undefined, "barra-progreso");
+            const valor = crearElemento("div", undefined, "barra-progreso-valor");
+            const porcentaje = progreso.total === 0
+                ? 0
+                : Math.min(100, Math.max(0, progreso.completadas * 100 / progreso.total));
+            valor.style.width = `${porcentaje}%`;
+            barra.append(valor);
+            resumen.append(barra);
+
+            const estados = crearElemento("div", undefined, "estados-resumen");
+            const datosEstados = [
+                ["Pendiente", progreso.pendientes],
+                ["EnProgreso", progreso.enProgreso],
+                ["Completada", progreso.completadas],
+                ["Cancelada", progreso.canceladas]
+            ];
+            for (const [estado, cantidad] of datosEstados) {
+                const dato = crearElemento("span", undefined, "estado-resumen");
+                dato.append(crearChipEstado(estado), crearElemento("strong", String(cantidad)));
+                estados.append(dato);
+            }
+            resumen.append(estados);
+            return resumen;
+        }
+
+        function crearFiltros() {
+            const filtros = crearElemento("div", undefined, "filtros-tareas");
+            const campoEstado = crearElemento("div", undefined, "campo");
+            const etiquetaEstado = crearElemento("label", "Estado");
+            const selectEstado = document.createElement("select");
+            selectEstado.id = "filtro-estado";
+            etiquetaEstado.htmlFor = selectEstado.id;
+            const estados = [
+                ["", "Todos"],
+                ["Pendiente", "Pendiente"],
+                ["EnProgreso", "En curso"],
+                ["Completada", "Completada"],
+                ["Cancelada", "Cancelada"]
+            ];
+            for (const [valor, texto] of estados) {
+                const opcion = crearElemento("option", texto);
+                opcion.value = valor;
+                selectEstado.append(opcion);
+            }
+            selectEstado.value = filtroEstado;
+            selectEstado.addEventListener("change", async () => {
+                filtroEstado = selectEstado.value;
+                paginaActual = 1;
+                await cargarTareas();
+            });
+            campoEstado.append(etiquetaEstado, selectEstado);
+
+            const campoPrioridad = crearElemento("div", undefined, "campo");
+            const etiquetaPrioridad = crearElemento("label", "Prioridad");
+            const selectPrioridad = document.createElement("select");
+            selectPrioridad.id = "filtro-prioridad";
+            etiquetaPrioridad.htmlFor = selectPrioridad.id;
+            const todas = crearElemento("option", "Todas");
+            todas.value = "";
+            selectPrioridad.append(todas);
+            for (const prioridad of prioridades) {
+                const opcion = crearElemento("option", prioridad.nombre);
+                opcion.value = prioridad.id;
+                selectPrioridad.append(opcion);
+            }
+            selectPrioridad.value = filtroPrioridad;
+            selectPrioridad.addEventListener("change", async () => {
+                filtroPrioridad = selectPrioridad.value;
+                paginaActual = 1;
+                await cargarTareas();
+            });
+            campoPrioridad.append(etiquetaPrioridad, selectPrioridad);
+            filtros.append(campoEstado, campoPrioridad);
+            return filtros;
+        }
+
+        function obtenerResponsable(tarea) {
+            if (tarea.usuarioAsignadoId === null) {
+                return "Sin asignar";
+            }
+            if (tarea.usuarioAsignadoId === usuarioActual.id) {
+                return "Tú";
+            }
+            if (usuarioActual.rol === "Administrador") {
+                return usuarios.get(tarea.usuarioAsignadoId) ?? "Otro usuario";
+            }
+            return "Otro usuario";
+        }
+
+        function crearTablaTareas(tareas) {
+            const contenedor = crearElemento("div", undefined, "tabla-contenedor");
+            const tabla = crearElemento("table", undefined, "tabla");
+            const encabezado = crearElemento("thead");
+            const filaEncabezado = crearElemento("tr");
+            for (const texto of ["Título", "Prioridad", "Responsable", "Estado"]) {
+                filaEncabezado.append(crearElemento("th", texto));
+            }
+            encabezado.append(filaEncabezado);
+            tabla.append(encabezado);
+
+            const cuerpo = crearElemento("tbody");
+            for (const tarea of tareas) {
+                const fila = crearElemento("tr");
+                const titulo = crearElemento("td");
+                titulo.append(crearElemento("span", tarea.titulo));
+                if (tarea.estado === "Cancelada" && tarea.motivoCancelacion) {
+                    titulo.append(crearElemento("small", tarea.motivoCancelacion, "motivo-cancelacion"));
+                }
+                fila.append(
+                    titulo,
+                    crearElemento("td", mapaPrioridades.get(tarea.prioridadId) ?? "Prioridad desconocida"),
+                    crearElemento("td", obtenerResponsable(tarea))
+                );
+                const estado = crearElemento("td");
+                estado.append(crearChipEstado(tarea.estado));
+                fila.append(estado);
+                cuerpo.append(fila);
+            }
+            tabla.append(cuerpo);
+            contenedor.append(tabla);
+            return contenedor;
+        }
+
+        async function cargarTareas() {
+            const panel = document.getElementById("panel-tareas");
+            panel.replaceChildren(crearElemento("h2", "Tareas"), crearFiltros());
+            const lista = crearElemento("div");
+            const paginacion = crearElemento("div", undefined, "paginacion");
+            const parametros = new URLSearchParams({
+                pagina: String(paginaActual),
+                tamano: String(TAMANO_PAGINA)
+            });
+            if (filtroEstado) {
+                parametros.set("estado", filtroEstado);
+            }
+            if (filtroPrioridad) {
+                parametros.set("prioridad", filtroPrioridad);
+            }
+
+            const resultado = await api(`/api/proyectos/${encodeURIComponent(idProyecto)}/tareas?${parametros}`);
+            if (!resultado.ok) {
+                mostrarError(lista, resultado.datos);
+                panel.append(lista);
+                return;
+            }
+
+            const pagina = resultado.datos;
+            const totalPaginas = Math.max(1, Math.ceil(pagina.total / TAMANO_PAGINA));
+            if (pagina.total === 0) {
+                const texto = filtroEstado || filtroPrioridad
+                    ? "Ninguna tarea coincide con el filtro"
+                    : "Este proyecto aún no tiene tareas";
+                lista.append(crearElemento("section", texto, "tarjeta tarjeta-vacia"));
+            } else {
+                lista.append(crearTablaTareas(pagina.elementos));
+            }
+            panel.append(lista);
+
+            if (totalPaginas > 1) {
+                const anterior = crearElemento("button", "Anterior", "boton-secundario");
+                anterior.disabled = paginaActual <= 1;
+                anterior.addEventListener("click", async () => {
+                    paginaActual -= 1;
+                    await cargarTareas();
+                });
+                const texto = crearElemento("span", `Página ${paginaActual} de ${totalPaginas}`);
+                const siguiente = crearElemento("button", "Siguiente", "boton-secundario");
+                siguiente.disabled = paginaActual >= totalPaginas;
+                siguiente.addEventListener("click", async () => {
+                    paginaActual += 1;
+                    await cargarTareas();
+                });
+                paginacion.append(anterior, texto, siguiente);
+                panel.append(paginacion);
+            }
+        }
+
+        async function cargarClima() {
+            if (!datosProyecto.ciudad) {
+                return null;
+            }
+            const resultado = await api(`/api/proyectos/${encodeURIComponent(idProyecto)}/resumen`);
+            if (!resultado.ok || !resultado.datos || !resultado.datos.clima) {
+                return "Clima no disponible";
+            }
+            return `${resultado.datos.clima.temperatura} °C, ${resultado.datos.clima.descripcion}`;
+        }
+
+        async function iniciarPagina() {
+            const resultadoLayout = await montarLayout("Proyectos");
+            usuarioActual = resultadoLayout.usuario;
+            principal = resultadoLayout.main;
+
+            if (!idProyecto) {
+                principal.append(crearElemento("p", "El identificador del proyecto no es válido.", "mensaje-error"));
+                const volver = crearElemento("a", "← Proyectos", "enlace-volver");
+                volver.href = "index.html";
+                principal.append(volver);
+                return;
+            }
+
+            const proyectoResultado = await api(`/api/proyectos/${encodeURIComponent(idProyecto)}`);
+            if (!proyectoResultado.ok) {
+                const volver = crearElemento("a", "← Proyectos", "enlace-volver");
+                volver.href = "index.html";
+                principal.append(crearElemento("p", mensajeError(proyectoResultado.datos), "mensaje-error"), volver);
+                return;
+            }
+            datosProyecto = proyectoResultado.datos;
+
+            const progresoResultado = await api(`/api/proyectos/${encodeURIComponent(idProyecto)}/progreso`);
+            if (!progresoResultado.ok) {
+                const volver = crearElemento("a", "← Proyectos", "enlace-volver");
+                volver.href = "index.html";
+                principal.append(crearElemento("p", mensajeError(progresoResultado.datos), "mensaje-error"), volver);
+                return;
+            }
+            datosProgreso = progresoResultado.datos;
+
+            if (usuarioActual.rol === "Administrador") {
+                const usuariosResultado = await api("/api/usuarios");
+                if (usuariosResultado.ok && Array.isArray(usuariosResultado.datos)) {
+                    usuarios = new Map(usuariosResultado.datos.map((usuario) => [usuario.id, usuario.nombre]));
+                }
+            }
+            const prioridadesResultado = await api("/api/prioridades");
+            if (prioridadesResultado.ok && Array.isArray(prioridadesResultado.datos)) {
+                prioridades = prioridadesResultado.datos;
+                mapaPrioridades = new Map(prioridades.map((prioridad) => [prioridad.id, prioridad.nombre]));
+            }
+
+            principal.append(crearCabecera(), crearChipsInformativos(), crearResumen(datosProgreso));
+            const clima = await cargarClima();
+            if (clima) {
+                principal.querySelector(".chips-informativos").append(crearElemento("span", `Clima: ${clima}`, "chip-informativo"));
+            }
+            const panelTareas = crearElemento("section", undefined, "panel-tareas");
+            panelTareas.id = "panel-tareas";
+            principal.append(panelTareas);
+            await cargarTareas();
+        }
+
+        iniciarPagina().catch((error) => {
+            document.body.textContent = error.message;
+        });
+    </script>
+</body>
+</html>
