@@ -138,7 +138,7 @@
                     titulo,
                     crearElemento("td", prioridad),
                     estado,
-                    crearElemento("td", new Date(tarea.fechaCreacion).toLocaleDateString("es-ES")),
+                    crearElemento("td", formatearFecha(tarea.fechaCreacion)),
                     acciones
                 );
                 cuerpo.append(fila);

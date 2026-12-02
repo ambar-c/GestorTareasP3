@@ -58,7 +58,7 @@
             const volver = crearElemento("a", "← Proyectos", "enlace-volver");
             volver.href = "index.html";
             const titulo = crearElemento("h1", datosProyecto.nombre);
-            const fecha = crearElemento("p", `Creado el ${new Date(datosProyecto.fechaCreacion).toLocaleDateString("es-ES")}`, "texto-suave");
+            const fecha = crearElemento("p", `Creado el ${formatearFecha(datosProyecto.fechaCreacion)}`, "texto-suave");
             cabecera.append(volver, titulo, fecha);
             return cabecera;
         }

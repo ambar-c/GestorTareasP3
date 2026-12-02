@@ -63,7 +63,7 @@
                 fila.append(
                     celdaNombre,
                     crearElemento("td", proyecto.ciudad ?? "—"),
-                    crearElemento("td", new Date(proyecto.fechaCreacion).toLocaleDateString("es-ES"))
+                    crearElemento("td", formatearFecha(proyecto.fechaCreacion))
                 );
                 cuerpo.append(fila);
             }
@@ -98,7 +98,7 @@
                 celdaEstado.append(chipEstado);
 
                 const celdaPermiso = crearElemento("td", nombresPermisos[solicitud.permisoSolicitado] ?? String(solicitud.permisoSolicitado));
-                const celdaFecha = crearElemento("td", new Date(solicitud.fechaCreacion).toLocaleDateString("es-ES"));
+                const celdaFecha = crearElemento("td", formatearFecha(solicitud.fechaCreacion));
                 fila.append(celdaPermiso, celdaEstado, celdaFecha);
 
                 if (solicitud.motivoRechazo) {
@@ -232,7 +232,7 @@
             solicitudesPermiso = resultado.datos
                 .slice()
                 .sort((primera, segunda) =>
-                    new Date(segunda.fechaCreacion) - new Date(primera.fechaCreacion));
+                    fechaApiComoDate(segunda.fechaCreacion) - fechaApiComoDate(primera.fechaCreacion));
             if (!resultado.datos || resultado.datos.length === 0) {
                 contenedor.append(crearElemento("p", "No tienes solicitudes de permiso."));
                 return;

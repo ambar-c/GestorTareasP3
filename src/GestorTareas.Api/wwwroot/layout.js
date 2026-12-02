@@ -1,5 +1,8 @@
+let contadorPeticionesInsignia = 0;
+
 // Actualiza la cantidad de notificaciones sin leer de la barra lateral.
 async function actualizarInsigniaNotificaciones() {
+    const numeroPeticion = ++contadorPeticionesInsignia;
     const insignia = document.querySelector("[data-insignia-notificaciones]");
     if (!insignia) {
         return;
@@ -7,7 +10,15 @@ async function actualizarInsigniaNotificaciones() {
 
     try {
         const resultado = await api("/api/notificaciones?leida=false");
-        if (!resultado.ok || !Array.isArray(resultado.datos) || resultado.datos.length === 0) {
+        if (numeroPeticion !== contadorPeticionesInsignia) {
+            return;
+        }
+
+        if (!resultado.ok || !Array.isArray(resultado.datos)) {
+            return;
+        }
+
+        if (resultado.datos.length === 0) {
             insignia.hidden = true;
             return;
         }
@@ -17,7 +28,7 @@ async function actualizarInsigniaNotificaciones() {
             : String(resultado.datos.length);
         insignia.hidden = false;
     } catch {
-        insignia.hidden = true;
+        // Un fallo no debe modificar la insignia que ya se está mostrando.
     }
 }
 

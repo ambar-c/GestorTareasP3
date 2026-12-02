@@ -51,7 +51,7 @@
             const cabecera = crearElemento("div", undefined, "cabecera-notificacion");
             cabecera.append(
                 crearElemento("h2", notificacion.titulo),
-                crearElemento("time", new Date(notificacion.fechaCreacion).toLocaleString("es-ES"), "fecha-notificacion")
+                crearElemento("time", formatearFecha(notificacion.fechaCreacion), "fecha-notificacion")
             );
             tarjeta.append(cabecera, crearElemento("p", notificacion.mensaje));
 
@@ -143,7 +143,7 @@
             }
 
             notificaciones = resultado.datos.slice().sort((primera, segunda) =>
-                new Date(segunda.fechaCreacion) - new Date(primera.fechaCreacion));
+                fechaApiComoDate(segunda.fechaCreacion) - fechaApiComoDate(primera.fechaCreacion));
             paginaActual = 1;
             dibujarLista();
         }

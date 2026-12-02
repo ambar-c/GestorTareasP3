@@ -13,6 +13,26 @@ function cerrarSesionLocal() {
     sessionStorage.removeItem("token");
 }
 
+// Interpreta las fechas de la API como UTC y las muestra en la zona local.
+function fechaApiComoDate(texto) {
+    if (texto === null || texto === undefined || texto === "") {
+        return null;
+    }
+
+    const valor = String(texto);
+    const valorUtc = /(?:Z|[+-]\d{2}:\d{2})$/i.test(valor)
+        ? valor
+        : `${valor}Z`;
+    const fecha = new Date(valorUtc);
+    return Number.isNaN(fecha.getTime()) ? null : fecha;
+}
+
+// Formatea una fecha de la API con la configuración regional de República Dominicana.
+function formatearFecha(texto) {
+    const fecha = fechaApiComoDate(texto);
+    return fecha ? fecha.toLocaleString("es-DO") : "";
+}
+
 // Ejecuta una petición relativa a la API.
 async function api(ruta, opciones = {}) {
     const configuracion = { ...opciones, headers: { ...(opciones.headers || {}) } };
