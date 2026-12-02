@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Notificaciones - GestorTareasP3</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+    <script src="api.js"></script>
+    <script src="layout.js"></script>
+    <script>
+        const TAMANO_PAGINA = 8;
+        let paginaActual = 1;
+        let filtroLeida = "todas";
+        let notificaciones = [];
+        let principal;
+        let listaNotificaciones;
+        let paginacion;
+        let areaErrores;
+
+        function crearElemento(tag, texto, clase) {
+            const elemento = document.createElement(tag);
+            if (texto !== undefined) {
+                elemento.textContent = texto;
+            }
+            if (clase) {
+                elemento.className = clase;
+            }
+            return elemento;
+        }
+
+        function mostrarError(texto) {
+            areaErrores.textContent = texto;
+            areaErrores.hidden = false;
+        }
+
+        function obtenerNotificacionesVisibles() {
+            if (filtroLeida === "no-leidas") {
+                return notificaciones.filter((notificacion) => !notificacion.leida);
+            }
+            return notificaciones;
+        }
+
+        function crearTarjeta(notificacion) {
+            const tarjeta = crearElemento("article", undefined, "tarjeta-notificacion");
+            if (!notificacion.leida) {
+                tarjeta.classList.add("notificacion-no-leida");
+            }
+
+            const cabecera = crearElemento("div", undefined, "cabecera-notificacion");
+            cabecera.append(
+                crearElemento("h2", notificacion.titulo),
+                crearElemento("time", new Date(notificacion.fechaCreacion).toLocaleString("es-ES"), "fecha-notificacion")
+            );
+            tarjeta.append(cabecera, crearElemento("p", notificacion.mensaje));
+
+            if (!notificacion.leida) {
+                const acciones = crearElemento("div", undefined, "acciones-notificacion");
+                acciones.append(crearElemento("span", "Nueva", "chip-notificacion-nueva"));
+                const marcar = crearElemento("button", "Marcar como leída", "boton-secundario");
+                marcar.type = "button";
+                marcar.addEventListener("click", () => marcarComoLeida(notificacion, tarjeta, marcar));
+                acciones.append(marcar);
+                tarjeta.append(acciones);
+            }
+
+            return tarjeta;
+        }
+
+        function dibujarLista() {
+            const visibles = obtenerNotificacionesVisibles();
+            const totalPaginas = Math.max(1, Math.ceil(visibles.length / TAMANO_PAGINA));
+            if (paginaActual > totalPaginas) {
+                paginaActual = totalPaginas;
+            }
+            const inicio = (paginaActual - 1) * TAMANO_PAGINA;
+            const pagina = visibles.slice(inicio, inicio + TAMANO_PAGINA);
+            listaNotificaciones.replaceChildren();
+            paginacion.replaceChildren();
+
+            if (pagina.length === 0) {
+                const texto = filtroLeida === "no-leidas"
+                    ? "No tienes notificaciones sin leer"
+                    : "No tienes notificaciones";
+                listaNotificaciones.append(crearElemento("section", texto, "tarjeta tarjeta-vacia"));
+            } else {
+                for (const notificacion of pagina) {
+                    listaNotificaciones.append(crearTarjeta(notificacion));
+                }
+            }
+
+            if (totalPaginas > 1) {
+                const anterior = crearElemento("button", "Anterior", "boton-secundario");
+                anterior.disabled = paginaActual <= 1;
+                anterior.addEventListener("click", () => {
+                    paginaActual -= 1;
+                    dibujarLista();
+                });
+                const textoPagina = crearElemento("span", `Página ${paginaActual} de ${totalPaginas}`);
+                const siguiente = crearElemento("button", "Siguiente", "boton-secundario");
+                siguiente.disabled = paginaActual >= totalPaginas;
+                siguiente.addEventListener("click", () => {
+                    paginaActual += 1;
+                    dibujarLista();
+                });
+                paginacion.append(anterior, textoPagina, siguiente);
+            }
+        }
+
+        async function marcarComoLeida(notificacion, tarjeta, boton) {
+            areaErrores.hidden = true;
+            boton.disabled = true;
+            const resultado = await api(`/api/notificaciones/${encodeURIComponent(notificacion.id)}/leer`, {
+                method: "POST"
+            });
+            if (!resultado.ok) {
+                mostrarError(mensajeError(resultado.datos));
+                boton.disabled = false;
+                return;
+            }
+
+            notificacion.leida = true;
+            if (filtroLeida === "no-leidas") {
+                dibujarLista();
+            } else {
+                tarjeta.replaceWith(crearTarjeta(notificacion));
+            }
+            actualizarInsigniaNotificaciones();
+        }
+
+        async function cargarNotificaciones() {
+            areaErrores.hidden = true;
+            const ruta = filtroLeida === "no-leidas"
+                ? "/api/notificaciones?leida=false"
+                : "/api/notificaciones";
+            const resultado = await api(ruta);
+            if (!resultado.ok || !Array.isArray(resultado.datos)) {
+                mostrarError(mensajeError(resultado.datos));
+                listaNotificaciones.replaceChildren();
+                paginacion.replaceChildren();
+                return;
+            }
+
+            notificaciones = resultado.datos.slice().sort((primera, segunda) =>
+                new Date(segunda.fechaCreacion) - new Date(primera.fechaCreacion));
+            paginaActual = 1;
+            dibujarLista();
+        }
+
+        async function iniciarPagina() {
+            const resultadoLayout = await montarLayout("Notificaciones");
+            principal = resultadoLayout.main;
+
+            const encabezado = crearElemento("div", undefined, "encabezado-seccion");
+            encabezado.append(crearElemento("h1", "Notificaciones"));
+            const campo = crearElemento("div", undefined, "campo filtro-notificaciones");
+            const etiqueta = crearElemento("label", "Mostrar");
+            const select = document.createElement("select");
+            select.id = "filtro-notificaciones";
+            etiqueta.htmlFor = select.id;
+            const todas = crearElemento("option", "Todas");
+            todas.value = "todas";
+            const noLeidas = crearElemento("option", "No leídas");
+            noLeidas.value = "no-leidas";
+            select.append(todas, noLeidas);
+            select.addEventListener("change", async () => {
+                filtroLeida = select.value;
+                await cargarNotificaciones();
+            });
+            campo.append(etiqueta, select);
+            encabezado.append(campo);
+
+            areaErrores = crearElemento("p", undefined, "mensaje-error");
+            areaErrores.setAttribute("role", "alert");
+            areaErrores.hidden = true;
+            listaNotificaciones = crearElemento("section", undefined, "lista-notificaciones");
+            paginacion = crearElemento("div", undefined, "paginacion");
+            principal.append(encabezado, areaErrores, listaNotificaciones, paginacion);
+            await cargarNotificaciones();
+        }
+
+        iniciarPagina().catch((error) => {
+            document.body.textContent = error.message;
+        });
+    </script>
+</body>
+</html>

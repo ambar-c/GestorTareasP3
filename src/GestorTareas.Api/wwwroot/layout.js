@@ -1,3 +1,26 @@
+// Actualiza la cantidad de notificaciones sin leer de la barra lateral.
+async function actualizarInsigniaNotificaciones() {
+    const insignia = document.querySelector("[data-insignia-notificaciones]");
+    if (!insignia) {
+        return;
+    }
+
+    try {
+        const resultado = await api("/api/notificaciones?leida=false");
+        if (!resultado.ok || !Array.isArray(resultado.datos) || resultado.datos.length === 0) {
+            insignia.hidden = true;
+            return;
+        }
+
+        insignia.textContent = resultado.datos.length > 99
+            ? "99+"
+            : String(resultado.datos.length);
+        insignia.hidden = false;
+    } catch {
+        insignia.hidden = true;
+    }
+}
+
 // Construye la estructura común de las páginas autenticadas.
 async function montarLayout(paginaActiva) {
     requerirSesion();
@@ -23,13 +46,21 @@ async function montarLayout(paginaActiva) {
     navegacion.className = "navegacion";
     const enlaces = [
         { pagina: "proyectos", texto: "Proyectos", href: "index.html" },
-        { pagina: "mis tareas", texto: "Mis tareas", href: "mis-tareas.html" }
+        { pagina: "mis tareas", texto: "Mis tareas", href: "mis-tareas.html" },
+        { pagina: "notificaciones", texto: "Notificaciones", href: "notificaciones.html" }
     ];
 
     for (const enlace of enlaces) {
         const elemento = document.createElement("a");
         elemento.href = enlace.href;
         elemento.textContent = enlace.texto;
+        if (enlace.pagina === "notificaciones") {
+            const insignia = document.createElement("span");
+            insignia.className = "insignia-notificaciones";
+            insignia.dataset.insigniaNotificaciones = "true";
+            insignia.hidden = true;
+            elemento.append(insignia);
+        }
         if (enlace.pagina.toLowerCase() === paginaActiva.toLowerCase()) {
             elemento.className = "activo";
             elemento.setAttribute("aria-current", "page");
@@ -37,6 +68,7 @@ async function montarLayout(paginaActiva) {
         navegacion.append(elemento);
     }
     barraLateral.append(navegacion);
+    actualizarInsigniaNotificaciones();
 
     const pieBarra = document.createElement("div");
     pieBarra.className = "pie-barra";
