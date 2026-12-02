@@ -58,7 +58,8 @@ async function montarLayout(paginaActiva) {
     const enlaces = [
         { pagina: "proyectos", texto: "Proyectos", href: "index.html" },
         { pagina: "mis tareas", texto: "Mis tareas", href: "mis-tareas.html" },
-        { pagina: "notificaciones", texto: "Notificaciones", href: "notificaciones.html" }
+        { pagina: "notificaciones", texto: "Notificaciones", href: "notificaciones.html" },
+        { pagina: "documentos", texto: "Documentos", href: "documentos.html" }
     ];
     if (usuario.rol === "Administrador") {
         enlaces.push({ pagina: "solicitudes", texto: "Solicitudes", href: "solicitudes.html" });

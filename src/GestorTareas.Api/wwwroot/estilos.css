@@ -534,6 +534,30 @@ body:has(.barra-lateral) {
     font-size: 0.9rem;
 }
 
+.subida-documento {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+    border: 1px solid var(--borde);
+    border-radius: 0.8rem;
+    padding: 1rem;
+    background: var(--tarjeta);
+}
+
+.subida-documento label {
+    margin: 0;
+}
+
+.subida-documento input[type="file"] {
+    max-width: 100%;
+}
+
+.subida-documento .boton-principal {
+    margin-left: auto;
+}
+
 .filtro-notificaciones {
     min-width: 12rem;
     margin: 0;

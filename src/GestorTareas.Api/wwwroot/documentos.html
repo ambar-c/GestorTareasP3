@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Documentos - TaskSpace</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+    <script src="api.js"></script>
+    <script src="layout.js"></script>
+    <script>
+        const TAMANO_PAGINA = 8;
+        const TAMANO_MAXIMO = 10 * 1024 * 1024;
+        let paginaActual = 1;
+        let documentos = [];
+        let usuarios = new Map();
+        let usuarioActual;
+        let principal;
+        let listaDocumentos;
+        let paginacion;
+        let areaExito;
+        let areaError;
+
+        function crearElemento(tag, texto, clase) {
+            const elemento = document.createElement(tag);
+            if (texto !== undefined) {
+                elemento.textContent = texto;
+            }
+            if (clase) {
+                elemento.className = clase;
+            }
+            return elemento;
+        }
+
+        function limpiarMensajes() {
+            areaExito.textContent = "";
+            areaExito.hidden = true;
+            areaError.textContent = "";
+            areaError.hidden = true;
+        }
+
+        function mostrarExito(texto) {
+            areaExito.textContent = texto;
+            areaExito.hidden = false;
+        }
+
+        function mostrarError(texto) {
+            areaError.textContent = texto;
+            areaError.hidden = false;
+        }
+
+        function formatearTamano(bytes) {
+            if (bytes >= 1024 * 1024) {
+                return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+            }
+            return `${(bytes / 1024).toFixed(2)} KB`;
+        }
+
+        function cerrarModal(fondo, cerrarConEscape) {
+            document.removeEventListener("keydown", cerrarConEscape);
+            fondo.remove();
+        }
+
+        function abrirModalEliminar(documento, boton) {
+            limpiarMensajes();
+            const fondo = crearElemento("div", undefined, "modal-fondo");
+            fondo.setAttribute("role", "dialog");
+            fondo.setAttribute("aria-modal", "true");
+            const modal = crearElemento("section", undefined, "modal");
+            modal.append(crearElemento("h2", "Eliminar documento"));
+            modal.append(crearElemento("p", `¿Eliminar «${documento.nombreOriginal}»?`));
+            const acciones = crearElemento("div", undefined, "acciones-modal");
+            const cancelar = crearElemento("button", "Cancelar", "boton-secundario");
+            cancelar.type = "button";
+            const eliminar = crearElemento("button", "Eliminar", "boton-principal");
+            eliminar.type = "button";
+            acciones.append(cancelar, eliminar);
+            modal.append(acciones);
+            fondo.append(modal);
+
+            const cerrarConEscape = (evento) => {
+                if (evento.key === "Escape") {
+                    cerrarModal(fondo, cerrarConEscape);
+                }
+            };
+            document.addEventListener("keydown", cerrarConEscape);
+            fondo.addEventListener("click", (evento) => {
+                if (evento.target === fondo) {
+                    cerrarModal(fondo, cerrarConEscape);
+                }
+            });
+            cancelar.addEventListener("click", () => cerrarModal(fondo, cerrarConEscape));
+            eliminar.addEventListener("click", async () => {
+                eliminar.disabled = true;
+                boton.disabled = true;
+                const resultado = await apiSinContenido(`/api/documentos/${encodeURIComponent(documento.id)}`, {
+                    method: "DELETE"
+                });
+                cerrarModal(fondo, cerrarConEscape);
+                if (resultado.ok) {
+                    await cargarDocumentos();
+                    mostrarExito("Documento eliminado");
+                    return;
+                }
+                await cargarDocumentos();
+                mostrarError(mensajeError(resultado.datos));
+                boton.disabled = false;
+            });
+            document.body.append(fondo);
+        }
+
+        async function descargarDocumento(documento, boton) {
+            limpiarMensajes();
+            boton.disabled = true;
+            const resultado = await apiArchivo(`/api/documentos/${encodeURIComponent(documento.id)}/descargar`);
+            if (!resultado.ok) {
+                mostrarError(mensajeError(resultado.datos));
+                boton.disabled = false;
+                return;
+            }
+
+            const url = URL.createObjectURL(resultado.datos);
+            const enlace = document.createElement("a");
+            enlace.href = url;
+            enlace.download = documento.nombreOriginal;
+            document.body.append(enlace);
+            enlace.click();
+            enlace.remove();
+            URL.revokeObjectURL(url);
+            boton.disabled = false;
+        }
+
+        function crearTabla() {
+            const contenedor = crearElemento("div", undefined, "tabla-contenedor");
+            const tabla = crearElemento("table", undefined, "tabla");
+            const encabezado = crearElemento("thead");
+            const filaEncabezado = crearElemento("tr");
+            const columnas = ["Nombre", "Tipo", "Tamaño", "Fecha"];
+            if (usuarioActual.rol === "Administrador") {
+                columnas.push("Propietario");
+            }
+            columnas.push("Acciones");
+            for (const texto of columnas) {
+                filaEncabezado.append(crearElemento("th", texto));
+            }
+            encabezado.append(filaEncabezado);
+            tabla.append(encabezado);
+
+            const cuerpo = crearElemento("tbody");
+            const inicio = (paginaActual - 1) * TAMANO_PAGINA;
+            for (const documento of documentos.slice(inicio, inicio + TAMANO_PAGINA)) {
+                const fila = crearElemento("tr");
+                const acciones = crearElemento("td");
+                const descargar = crearElemento("button", "Descargar", "boton-secundario boton-pequeno");
+                descargar.type = "button";
+                descargar.addEventListener("click", () => descargarDocumento(documento, descargar));
+                const eliminar = crearElemento("button", "Eliminar", "boton-secundario boton-pequeno");
+                eliminar.type = "button";
+                eliminar.addEventListener("click", () => abrirModalEliminar(documento, eliminar));
+                acciones.append(descargar, eliminar);
+                fila.append(
+                    crearElemento("td", documento.nombreOriginal),
+                    crearElemento("td", documento.tipoContenido),
+                    crearElemento("td", formatearTamano(documento.tamanoBytes)),
+                    crearElemento("td", formatearFecha(documento.fechaSubida))
+                );
+                if (usuarioActual.rol === "Administrador") {
+                    fila.append(crearElemento("td", usuarios.get(documento.idUsuarioPropietario) ?? "Otro usuario"));
+                }
+                fila.append(acciones);
+                cuerpo.append(fila);
+            }
+            tabla.append(cuerpo);
+            contenedor.append(tabla);
+            return contenedor;
+        }
+
+        function dibujarLista() {
+            listaDocumentos.replaceChildren();
+            paginacion.replaceChildren();
+            if (documentos.length === 0) {
+                const texto = usuarioActual.rol === "Administrador"
+                    ? "No hay documentos"
+                    : "No has subido documentos";
+                listaDocumentos.append(crearElemento("section", texto, "tarjeta tarjeta-vacia"));
+                return;
+            }
+            const totalPaginas = Math.ceil(documentos.length / TAMANO_PAGINA);
+            listaDocumentos.append(crearTabla());
+            if (totalPaginas <= 1) {
+                return;
+            }
+            const anterior = crearElemento("button", "Anterior", "boton-secundario");
+            anterior.disabled = paginaActual <= 1;
+            anterior.addEventListener("click", () => {
+                paginaActual -= 1;
+                dibujarLista();
+            });
+            const texto = crearElemento("span", `Página ${paginaActual} de ${totalPaginas}`);
+            const siguiente = crearElemento("button", "Siguiente", "boton-secundario");
+            siguiente.disabled = paginaActual >= totalPaginas;
+            siguiente.addEventListener("click", () => {
+                paginaActual += 1;
+                dibujarLista();
+            });
+            paginacion.append(anterior, texto, siguiente);
+        }
+
+        async function cargarDocumentos() {
+            const resultado = await api("/api/documentos");
+            if (!resultado.ok || !Array.isArray(resultado.datos)) {
+                listaDocumentos.replaceChildren();
+                paginacion.replaceChildren();
+                mostrarError(mensajeError(resultado.datos));
+                return;
+            }
+            documentos = resultado.datos;
+            paginaActual = Math.min(paginaActual, Math.max(1, Math.ceil(documentos.length / TAMANO_PAGINA)));
+            dibujarLista();
+        }
+
+        async function subirDocumento(formulario, entrada, boton) {
+            limpiarMensajes();
+            const archivo = entrada.files[0];
+            if (!archivo) {
+                mostrarError("Debes seleccionar un archivo.");
+                return;
+            }
+            if (archivo.size === 0) {
+                mostrarError("El archivo no puede estar vacío.");
+                return;
+            }
+            if (archivo.size > TAMANO_MAXIMO) {
+                mostrarError("El archivo no puede superar los 10 MB.");
+                return;
+            }
+
+            boton.disabled = true;
+            const datos = new FormData();
+            datos.append("archivo", archivo);
+            const resultado = await api("/api/documentos", {
+                method: "POST",
+                body: datos
+            });
+            boton.disabled = false;
+            if (resultado.estado === 201) {
+                formulario.reset();
+                await cargarDocumentos();
+                mostrarExito("Documento subido");
+                return;
+            }
+            mostrarError(mensajeError(resultado.datos));
+        }
+
+        async function iniciarPagina() {
+            const resultadoLayout = await montarLayout("Documentos");
+            usuarioActual = resultadoLayout.usuario;
+            principal = resultadoLayout.main;
+            if (usuarioActual.rol === "Administrador") {
+                const usuariosResultado = await api("/api/usuarios");
+                if (usuariosResultado.ok && Array.isArray(usuariosResultado.datos)) {
+                    usuarios = new Map(usuariosResultado.datos.map((usuario) => [usuario.id, usuario.nombre]));
+                }
+            }
+
+            const encabezado = crearElemento("div", undefined, "encabezado-seccion");
+            encabezado.append(crearElemento("h1", "Documentos"));
+            areaExito = crearElemento("p", undefined, "mensaje-accion");
+            areaExito.setAttribute("role", "status");
+            areaExito.hidden = true;
+            areaError = crearElemento("p", undefined, "mensaje-error");
+            areaError.setAttribute("role", "alert");
+            areaError.hidden = true;
+
+            const subida = crearElemento("form", undefined, "subida-documento");
+            const entrada = document.createElement("input");
+            entrada.type = "file";
+            entrada.id = "archivo";
+            entrada.name = "archivo";
+            const etiqueta = crearElemento("label", "Archivo");
+            etiqueta.htmlFor = entrada.id;
+            const boton = crearElemento("button", "Subir documento", "boton-principal");
+            boton.type = "submit";
+            subida.append(etiqueta, entrada, crearElemento("span", "Tamaño máximo: 10 MB", "texto-suave"), boton);
+            subida.addEventListener("submit", (evento) => {
+                evento.preventDefault();
+                subirDocumento(subida, entrada, boton);
+            });
+
+            listaDocumentos = crearElemento("section");
+            paginacion = crearElemento("div", undefined, "paginacion");
+            principal.append(encabezado, areaExito, areaError, subida, listaDocumentos, paginacion);
+            await cargarDocumentos();
+        }
+
+        iniciarPagina().catch((error) => {
+            document.body.textContent = error.message;
+        });
+    </script>
+</body>
+</html>
