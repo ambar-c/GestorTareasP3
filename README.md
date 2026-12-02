@@ -1,5 +1,34 @@
 # GestorTareasP3
 Gestor de tareas por proyecto: organiza las tareas por proyecto y prioridad, con vista de progreso. Proyecto de Programación III.
+
+## Índice
+
+- [Arquitectura de componentes](#arquitectura-de-componentes)
+- [Contenedor](#contenedor)
+- [Interfaz web (TaskSpace)](#interfaz-web-taskspace)
+- [Cómo ejecutar](#cómo-ejecutar)
+- [Sesión y administración](#sesión) y [Roles y administración](#roles-y-administración)
+- [Módulo de negocio](#módulo-de-negocio)
+- [Manejador de documentos](#manejador-de-documentos)
+- [Notificaciones](#notificaciones)
+- [Reportes](#reportes) y [API externa](#api-externa-weatherapi)
+- [Gestión de permisos](#gestión-de-permisos)
+- [Pruebas](#pruebas)
+- [Auditoría](#auditoría)
+
+## Dónde está cada cosa
+
+| Criterio | Sección del README | Endpoint o archivo principal |
+|---|---|---|
+| Control de acceso y permisos | «Sesión», «Roles y administración» y «Gestión de permisos» | `Program.cs`, `ServicioUsuarios.cs`, `ServicioSolicitudesPermiso.cs` |
+| Negocio | «Módulo de negocio» | `EndpointsLectura.cs`, `ServicioProyectos.cs`, `ServicioTareas.cs` |
+| Documentos | «Manejador de documentos» | `ServicioDocumentos.cs`, `/api/documentos` |
+| Contenedor | «Contenedor» | `docker-compose.yml`, `Dockerfile` |
+| API externa | «API externa (WeatherAPI)» | `ServicioClima.cs`, `/api/proyectos/{id}/resumen` |
+| Notificaciones | «Notificaciones» | `ServicioNotificaciones.cs`, `/api/notificaciones` |
+| Reportes | «Reportes» | `ServicioReportesSolicitudes.cs`, `ServicioReportesProgreso.cs` |
+| Auditoría | «Auditoría» | `ContextoAuditoria`, `RegistrarAuditoria` |
+| Pruebas | «Pruebas» | `tests/GestorTareas.Pruebas/` |
 ## Arquitectura de componentes
 
 ```mermaid
@@ -31,6 +60,7 @@ erDiagram
     PROYECTO {
         Guid Id
         string Nombre
+        string Ciudad
         Guid UsuarioCreadorId
         DateTime FechaCreacion
     }
@@ -41,6 +71,8 @@ erDiagram
         Guid PrioridadId
         Guid UsuarioAsignadoId
         string Estado
+        string MotivoCancelacion
+        DateTime FechaCreacion
     }
     PRIORIDAD {
         Guid Id
@@ -96,7 +128,7 @@ Usa `docker compose down -v` solo para empezar de cero.
 ### 4. Administrador inicial
 
 El Administrador se crea al arrancar con los valores del `.env`:
-`admin.ejemplo@example.com` y `Cambiar_Esta_Clave_123`.
+`ADMIN_NOMBRE`, `ADMIN_CORREO` y `ADMIN_CLAVE`.
 
 ### 5. Correos sin SMTP real
 
@@ -218,7 +250,7 @@ Copy-Item .env.example .env
 
 Abre `.env` y define:
 - `MSSQL_SA_PASSWORD`: inventa una contraseña de 8 o más caracteres con mayúscula, minúscula, número y símbolo. Evita `$`, `;`, `=`, comillas y espacios.
-- `ConnectionStrings__Default`: reemplaza `CAMBIAR_ESTO` en `Database` por `GestorTareas` y en `Password` por la misma contraseña de arriba.
+- `ConnectionStrings__Default`: cadena de conexión a la base local; la plantilla ya contiene una base `GestorTareas` y valores de ejemplo.
 - `SMTP_USUARIO` y `SMTP_REMITENTE`: tu cuenta de Gmail.
 - `SMTP_CLAVE`: la contraseña de aplicación de esa cuenta, sin espacios.
 - `SMTP_HOST`, `SMTP_PUERTO` y `SMTP_NOMBRE_REMITENTE` ya traen un valor útil en la plantilla.
@@ -238,6 +270,8 @@ El archivo `.env` está en `.gitignore` y nunca se sube al repositorio.
 | `SMTP_REMITENTE` | Dirección que figura como remitente. Con Gmail, la misma cuenta de `SMTP_USUARIO`. |
 | `SMTP_NOMBRE_REMITENTE` | Nombre que ve el destinatario en su bandeja, por ejemplo `Gestor de Tareas`. |
 | `APP_URL_BASE` | Dirección base de la API, usada para armar el enlace de activación del correo. En local: `http://localhost:5065`. |
+| `CLIMA_API_KEY` | Clave de ejemplo para consultar WeatherAPI; sin una clave real el resumen del proyecto responde `503`. |
+| `DOCUMENTOS_RUTA` | Ruta de almacenamiento de documentos. En Docker la fija el `Dockerfile` como `/app/datos/documentos`; en local usa `datos/documentos` por defecto. |
 | `ADMIN_NOMBRE` | Nombre del Administrador inicial. Se crea al arrancar la API si no existe un usuario con el correo indicado. |
 | `ADMIN_CORREO` | Correo del Administrador inicial. Si ya existe un usuario con este correo, no se modifica. |
 | `ADMIN_CLAVE` | Contraseña del Administrador inicial. Debe cumplir la política de contraseña de RF-CA-14. |
@@ -252,35 +286,10 @@ Get-Content .env | Where-Object { $_ -match '^\s*[^#=\s]+=' } | ForEach-Object {
 ```powershell
 docker compose up -d
 ```
-Espera unos 30 segundos a que SQL Server termine de arrancar. Luego crea la base y la tabla:
-
-```powershell
-dotnet ef database update --project src/GestorTareas.ControlAcceso
-```
-Luego crea las tablas de notificaciones y de la cola de correos:
-
-```powershell
-dotnet ef database update --project src/GestorTareas.Notificaciones
-```
-
-Luego crea las tablas de Gestión de permisos y del módulo de negocio:
-
-```
-dotnet ef database update --project src/GestorTareas.GestionPermisos
-dotnet ef database update --project src/GestorTareas.Negocio
-```
-
-Y crea las tablas del módulo de negocio:
-
-```powershell
-dotnet ef database update --project src/GestorTareas.Negocio
-```
-
-Si todavía no se han aplicado las migraciones de Gestión de permisos, ejecuta:
-
-```powershell
-dotnet ef database update --project src/GestorTareas.GestionPermisos
-```
+Espera unos 30 segundos a que SQL Server termine de arrancar. La API aplica automáticamente
+las migraciones de Auditoría, Control de acceso, Gestión de permisos, Notificaciones, Negocio
+y Documentos al iniciar, esperando a que SQL Server esté disponible. Si prefieres aplicarlas
+a mano, puedes usar `dotnet ef database update` indicando el proyecto de cada módulo.
 
 Para apagar la base sin perder los datos: `docker compose down`. No uses `docker compose down -v`, que borra el volumen con los datos.
 
@@ -293,7 +302,7 @@ dotnet run --project src/GestorTareas.Api --launch-profile http
 
 La API queda en `http://localhost:5065`. Verifica con `Invoke-RestMethod http://localhost:5065/salud`, que debe responder `OK`.
 
-## Cómo probar los criterios
+## Cómo probar el registro
 
 Abre **otra** ventana de PowerShell (la primera queda ocupada con la API) y define esta función de ayuda, que muestra el código de respuesta y el mensaje:
 
@@ -473,7 +482,7 @@ Registra primero la cuenta: `LlamarSesion Post "/api/registro" '{"nombre":"Sesio
 
 ## Contraseñas
 
-La Fase 5 incorpora la recuperación, el cambio y el restablecimiento administrativo de
+La versión actual incorpora la recuperación, el cambio y el restablecimiento administrativo de
 contraseñas.
 
 La recuperación comienza con `POST /api/contrasena/recuperar`. La respuesta es la misma
@@ -606,7 +615,7 @@ Un identificador válido pero inexistente responde `404` con `"Usuario no encont
 
 ## Roles y administración
 
-La Fase 4 incorpora los roles `Administrador` y `Estandar`. El Administrador inicial se
+La versión actual incorpora los roles `Administrador` y `Estandar`. El Administrador inicial se
 crea al arrancar la API con `ADMIN_NOMBRE`, `ADMIN_CORREO` y `ADMIN_CLAVE`, siempre que no
 exista ya un usuario con ese correo. Si falta alguna variable o la clave no cumple
 RF-CA-14, la API continúa arrancando y escribe una advertencia sin mostrar la contraseña.
@@ -1000,14 +1009,17 @@ Resultado esperado: el mismo `200` de antes. Los proyectos, las tareas, sus esta
 
 ## Manejador de documentos
 
-Todos los endpoints exigen una sesión válida. Cada usuario consulta, descarga y elimina solo sus propios documentos; el Administrador tiene el mismo alcance por usuario que cualquier otra sesión.
+Todos los endpoints exigen una sesión válida. Un usuario consulta, descarga y elimina solo sus
+propios documentos; el Administrador lista, descarga y elimina documentos de cualquier usuario.
+La subida exige un archivo no vacío de hasta 10 MB y el nombre original no puede superar 255
+caracteres. El borrado es lógico: el documento deja de aparecer en los listados.
 
 | Método | Endpoint | Qué hace |
 |---|---|---|
 | `POST` | `/api/documentos` | Sube un archivo multipart en el campo `archivo`. Requiere sesión. |
-| `GET` | `/api/documentos` | Lista solo los documentos del usuario que consulta, también para el Administrador. |
-| `GET` | `/api/documentos/{id}/descargar` | Descarga el contenido de un documento propio. |
-| `DELETE` | `/api/documentos/{id}` | Elimina un documento propio. |
+| `GET` | `/api/documentos` | Lista los propios; el Administrador lista los de todos. |
+| `GET` | `/api/documentos/{id}/descargar` | Descarga el contenido de un documento propio o de cualquiera si es Administrador. |
+| `DELETE` | `/api/documentos/{id}` | Elimina lógicamente un documento propio o cualquiera si es Administrador. |
 
 En Windows PowerShell 5.1 usa `curl.exe` para la subida: `Invoke-RestMethod` no envía multipart correctamente. El archivo de prueba se crea en `$env:TEMP`, nunca dentro del repositorio, y se borra al terminar:
 
@@ -1023,13 +1035,17 @@ try {
   # Subida correcta; $tokenDueno es una sesión válida
   $documento = (curl.exe -s -X POST "$base/api/documentos" -H "Authorization: Bearer $tokenDueno" -F "archivo=@$archivo;type=text/plain") | ConvertFrom-Json
   $idDocumento = $documento.id
+  $documentoAdministrador = (curl.exe -s -X POST "$base/api/documentos" -H "Authorization: Bearer $tokenDueno" -F "archivo=@$archivo;type=text/plain") | ConvertFrom-Json
+  $idDocumentoAdministrador = $documentoAdministrador.id
 
   curl.exe -i "$base/api/documentos" -H "Authorization: Bearer $tokenDueno"
   curl.exe -i "$base/api/documentos" -H "Authorization: Bearer $tokenAdmin"
   curl.exe -i "$base/api/documentos/$idDocumento/descargar" -H "Authorization: Bearer $tokenDueno" -o $descarga
+  curl.exe -i "$base/api/documentos/$idDocumentoAdministrador/descargar" -H "Authorization: Bearer $tokenAdmin" -o $descarga
   curl.exe -i "$base/api/documentos/$idDocumento/descargar" -H "Authorization: Bearer $tokenOtro"
   curl.exe -i -X DELETE "$base/api/documentos/$idDocumento" -H "Authorization: Bearer $tokenOtro"
   curl.exe -i -X DELETE "$base/api/documentos/$idDocumento" -H "Authorization: Bearer $tokenDueno"
+  curl.exe -i -X DELETE "$base/api/documentos/$idDocumentoAdministrador" -H "Authorization: Bearer $tokenAdmin"
   curl.exe -i "$base/api/documentos/$idDocumento/descargar" -H "Authorization: Bearer $tokenDueno"
   curl.exe -i -X POST "$base/api/documentos" -H "Authorization: Bearer $tokenDueno"
 }
@@ -1043,10 +1059,16 @@ finally {
 | Sin sesión | `401` «Se requiere iniciar sesión.» |
 | Multipart sin `archivo` | `400` «El archivo es obligatorio.» |
 | Subida correcta | `201` con `id`, `nombreOriginal`, `tipoContenido`, `tamanoBytes`, `fechaSubida` e `idUsuarioPropietario`. |
+| Archivo vacío | `400` «El archivo no puede estar vacío.» |
+| Archivo mayor de 10 MB | `400` «El archivo no puede superar los 10 MB.» |
+| Nombre mayor de 255 caracteres | `400` con el límite del nombre del archivo |
 | Descarga propia | `200` con el contenido del archivo. |
+| Administrador lista documentos de todos | `200` con los documentos de todos los propietarios. |
+| Administrador descarga un documento ajeno | `200` con el contenido del archivo. |
 | Descargar un documento ajeno | `403` «No tienes permiso para descargar este documento.» |
 | Borrar un documento ajeno | `403` «No tienes permiso para eliminar este documento.» |
 | Borrar el propio | `204` |
+| Administrador elimina un documento ajeno | `204`; queda marcado como eliminado y no vuelve al listado. |
 | Borrar o descargar uno inexistente | `404` «Documento no encontrado.» |
 
 ## Notificaciones
@@ -1379,7 +1401,7 @@ Toda la suite se ejecuta con un solo comando desde la raíz del repositorio, tam
 dotnet test
 ```
 
-No hace falta levantar la API, Docker ni la base de datos: las pruebas usan la base en memoria (InMemory) o la entidad directamente, y cada una prepara sus propios datos (RD-12). Resultado esperado: **85 pruebas, 0 fallidas**.
+No hace falta levantar la API, Docker ni la base de datos: las pruebas usan la base en memoria (InMemory) o la entidad directamente, y cada una prepara sus propios datos (RD-12). Resultado esperado: **122 pruebas, 0 fallidas**.
 
 | Grupo | Archivo | Pruebas | Nombres |
 |---|---|---|---|
@@ -1387,6 +1409,11 @@ No hace falta levantar la API, Docker ni la base de datos: las pruebas usan la b
 | Máquina de estados de Tarea | `tests/GestorTareas.Pruebas/Negocio/MaquinaEstadosTareaPruebas.cs` | 32 | Empiezan por la fila de [`docs/maquina-de-estados.md`](docs/maquina-de-estados.md) que cubren: `P1_` a `P5_` (permitidas), `X1_` a `X5_` (prohibidas), `C1_` a `C4_` (condiciones) y `EstadoTerminal_` |
 | Integración con Gestión de permisos | `tests/GestorTareas.Pruebas/Integracion/IntegracionNegocioPermisosPruebas.cs` | 3 | `RF_NEG_06_`: usan `ServicioProyectos` y `ServicioSolicitudesPermiso` reales, sin dobles ni API |
 | Manejador de documentos | `tests/GestorTareas.Pruebas/Documentos/ServicioDocumentosPruebas.cs` | 10 | `RF-DOC-01` a `RF-DOC-04` |
+| Auditoría | `tests/GestorTareas.Pruebas/Auditoria/` | 23 | `RF_AUD_02_` a `RF_AUD_07_` |
+| Lecturas de negocio | `tests/GestorTareas.Pruebas/Negocio/LecturaProyectosPruebas.cs` y `LecturaTareasPruebas.cs` | 12 | Lecturas, filtros, permisos y paginación |
+| Control de acceso | `tests/GestorTareas.Pruebas/ControlAcceso/` | 2 | Sesiones y autenticación |
+| Notificaciones | `tests/GestorTareas.Pruebas/Notificaciones/` | 10 | Encolado y validación de correo |
+| Reportes | `tests/GestorTareas.Pruebas/Reportes/ArquitecturaReportesPruebas.cs` | 1 | Arquitectura de reportes |
 
 Para ejecutar un solo grupo:
 
@@ -1394,6 +1421,12 @@ Para ejecutar un solo grupo:
 dotnet test --filter "FullyQualifiedName~GestionPermisos"
 dotnet test --filter "FullyQualifiedName~MaquinaEstadosTareaPruebas"
 dotnet test --filter "FullyQualifiedName~IntegracionNegocioPermisosPruebas"
+dotnet test --filter "FullyQualifiedName~ServicioDocumentosPruebas"
+dotnet test --filter "FullyQualifiedName~Auditoria"
+dotnet test --filter "FullyQualifiedName~Lectura"
+dotnet test --filter "FullyQualifiedName~ControlAcceso"
+dotnet test --filter "FullyQualifiedName~Notificaciones"
+dotnet test --filter "FullyQualifiedName~Reportes"
 ```
 
 ## Defectos (Práctica 3)
