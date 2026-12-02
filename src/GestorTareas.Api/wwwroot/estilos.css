@@ -14,6 +14,8 @@
     --completada-texto: #7a6410;
     --cancelada-fondo: #e6e3e3;
     --cancelada-texto: #5c5757;
+    --radio-interfaz: 0.75rem;
+    --sombra-interfaz: 0 0.35rem 1rem rgb(59 26 36 / 10%);
 }
 
 * {
@@ -49,6 +51,19 @@ button {
 button:disabled {
     cursor: wait;
     opacity: 0.65;
+}
+
+button:not(:disabled):active {
+    transform: translateY(1px);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--vino) 40%, transparent);
+    outline-offset: 2px;
 }
 
 .boton-principal,
@@ -108,9 +123,10 @@ input:focus {
 
 .tarjeta {
     border: 1px solid var(--borde);
-    border-radius: 0.9rem;
+    border-radius: var(--radio-interfaz);
     background: var(--tarjeta);
     padding: 1.25rem;
+    box-shadow: var(--sombra-interfaz);
 }
 
 .mensaje-error {
@@ -231,11 +247,29 @@ body:has(.barra-lateral) {
 }
 
 .marca {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     margin: 0.25rem 0 2rem;
     color: #fff;
     font-size: 1.35rem;
     font-weight: 800;
     text-decoration: none;
+}
+
+.marca svg {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+}
+
+.marca svg rect,
+.marca svg path {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
 }
 
 .navegacion {
@@ -244,15 +278,42 @@ body:has(.barra-lateral) {
 }
 
 .navegacion a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
     border-radius: 0.6rem;
     padding: 0.7rem 0.8rem;
     color: #fff;
     text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.navegacion a > svg {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
 }
 
 .navegacion a:hover,
 .navegacion a.activo {
     background: color-mix(in srgb, #fff 24%, transparent);
+}
+
+.navegacion a.activo::before {
+    position: absolute;
+    top: 0.35rem;
+    bottom: 0.35rem;
+    left: 0;
+    width: 0.2rem;
+    border-radius: 0 0.2rem 0.2rem 0;
+    background: #fff;
+    content: "";
 }
 
 .insignia-notificaciones {
@@ -282,8 +343,35 @@ body:has(.barra-lateral) {
 }
 
 .identidad-usuario {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
     margin: 0 0 0.75rem;
     overflow-wrap: anywhere;
+}
+
+.avatar-usuario {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: 0 0 2.25rem;
+    place-items: center;
+    border-radius: 50%;
+    background: #fff;
+    color: var(--vino);
+    font-weight: 800;
+}
+
+.datos-identidad {
+    display: grid;
+    min-width: 0;
+}
+
+.datos-identidad strong,
+.datos-identidad small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .boton-cerrar-sesion {
@@ -305,6 +393,15 @@ body:has(.barra-lateral) {
     padding: 2rem clamp(1rem, 4vw, 3rem);
 }
 
+.tarjeta-login,
+.tarjeta-notificacion,
+.tabla-contenedor,
+.modal,
+.subida-documento {
+    border-radius: var(--radio-interfaz);
+    box-shadow: var(--sombra-interfaz);
+}
+
 .encabezado-pagina {
     display: flex;
     flex-wrap: wrap;
@@ -322,7 +419,7 @@ body:has(.barra-lateral) {
 .tabla-contenedor {
     overflow-x: auto;
     border: 1px solid var(--borde);
-    border-radius: 0.8rem;
+    border-radius: var(--radio-interfaz);
     background: #fff;
 }
 
@@ -346,6 +443,24 @@ body:has(.barra-lateral) {
 
 .tabla tr:last-child td {
     border-bottom: 0;
+}
+
+.tabla tbody tr {
+    transition: background-color 0.15s ease;
+}
+
+.tabla tbody tr:hover {
+    background: var(--fondo);
+}
+
+.tabla td:last-child {
+    min-width: 9rem;
+    white-space: normal;
+}
+
+.tabla td:last-child > button,
+.tabla td:last-child > select {
+    margin: 0.15rem;
 }
 
 .tabla a {
@@ -642,10 +757,10 @@ body:has(.barra-lateral) {
 .modal {
     width: min(100%, 30rem);
     border: 1px solid var(--borde);
-    border-radius: 0.9rem;
+    border-radius: var(--radio-interfaz);
     background: var(--fondo);
     padding: 1.25rem;
-    box-shadow: 0 1rem 3rem rgb(59 26 36 / 20%);
+    box-shadow: 0 1rem 3rem rgb(59 26 36 / 20%), var(--sombra-interfaz);
 }
 
 .modal h2 {
@@ -723,5 +838,46 @@ body:has(.barra-lateral) {
 
     .contenido-principal {
         padding-top: 1.25rem;
+    }
+}
+
+@media (max-width: 700px) {
+    .contenido-principal {
+        padding: 1rem;
+    }
+
+    .encabezado-pagina,
+    .encabezado-seccion {
+        align-items: stretch;
+    }
+
+    .encabezado-pagina .boton-principal,
+    .encabezado-seccion .boton-principal {
+        width: 100%;
+    }
+
+    .subida-documento {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .subida-documento .boton-principal {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .tabla th,
+    .tabla td {
+        padding: 0.7rem 0.75rem;
+    }
+
+    .filtros-tareas .campo,
+    .filtro-notificaciones {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .pie-barra {
+        align-items: flex-start;
     }
 }
