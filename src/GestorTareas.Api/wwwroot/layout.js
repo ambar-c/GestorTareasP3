@@ -62,6 +62,7 @@ async function montarLayout(paginaActiva) {
     ];
     if (usuario.rol === "Administrador") {
         enlaces.push({ pagina: "solicitudes", texto: "Solicitudes", href: "solicitudes.html" });
+        enlaces.push({ pagina: "usuarios", texto: "Usuarios", href: "usuarios.html" });
     }
 
     for (const enlace of enlaces) {

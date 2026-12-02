@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Usuarios - TaskSpace</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+    <script src="api.js"></script>
+    <script src="layout.js"></script>
+    <script>
+        const TAMANO_PAGINA = 8;
+        let paginaActual = 1;
+        let usuarios = [];
+        let usuarioActual;
+        let principal;
+        let listaUsuarios;
+        let paginacion;
+        let areaExito;
+        let areaError;
+
+        function crearElemento(tag, texto, clase) {
+            const elemento = document.createElement(tag);
+            if (texto !== undefined) {
+                elemento.textContent = texto;
+            }
+            if (clase) {
+                elemento.className = clase;
+            }
+            return elemento;
+        }
+
+        function limpiarMensajes() {
+            areaExito.textContent = "";
+            areaExito.hidden = true;
+            areaError.textContent = "";
+            areaError.hidden = true;
+        }
+
+        function mostrarExito(texto) {
+            areaExito.textContent = texto;
+            areaExito.hidden = false;
+        }
+
+        function mostrarError(texto) {
+            areaError.textContent = texto;
+            areaError.hidden = false;
+        }
+
+        function chipEstado(usuario) {
+            return crearElemento(
+                "span",
+                usuario.desactivado ? "Desactivado" : "Activo",
+                usuario.desactivado ? "chip cancelada" : "chip curso"
+            );
+        }
+
+        function cerrarModal(fondo, cerrarConEscape) {
+            document.removeEventListener("keydown", cerrarConEscape);
+            fondo.remove();
+        }
+
+        function abrirModalDesactivar(usuario, boton) {
+            limpiarMensajes();
+            const fondo = crearElemento("div", undefined, "modal-fondo");
+            fondo.setAttribute("role", "dialog");
+            fondo.setAttribute("aria-modal", "true");
+            const modal = crearElemento("section", undefined, "modal");
+            modal.append(
+                crearElemento("h2", "Desactivar usuario"),
+                crearElemento("p", `¿Deseas desactivar a ${usuario.nombre}?`)
+            );
+            const acciones = crearElemento("div", undefined, "acciones-modal");
+            const cancelar = crearElemento("button", "Cancelar", "boton-secundario");
+            cancelar.type = "button";
+            const confirmar = crearElemento("button", "Desactivar", "boton-principal");
+            confirmar.type = "button";
+            acciones.append(cancelar, confirmar);
+            modal.append(acciones);
+            fondo.append(modal);
+
+            const cerrarConEscape = (evento) => {
+                if (evento.key === "Escape") {
+                    cerrarModal(fondo, cerrarConEscape);
+                }
+            };
+            document.addEventListener("keydown", cerrarConEscape);
+            fondo.addEventListener("click", (evento) => {
+                if (evento.target === fondo) {
+                    cerrarModal(fondo, cerrarConEscape);
+                }
+            });
+            cancelar.addEventListener("click", () => cerrarModal(fondo, cerrarConEscape));
+            confirmar.addEventListener("click", async () => {
+                confirmar.disabled = true;
+                boton.disabled = true;
+                const resultado = await api(`/api/usuarios/${encodeURIComponent(usuario.id)}/desactivar`, {
+                    method: "POST"
+                });
+                if (resultado.ok) {
+                    cerrarModal(fondo, cerrarConEscape);
+                    await cargarUsuarios();
+                    mostrarExito(`${usuario.nombre} desactivado.`);
+                    return;
+                }
+                cerrarModal(fondo, cerrarConEscape);
+                mostrarError(mensajeError(resultado.datos));
+                boton.disabled = false;
+            });
+            document.body.append(fondo);
+        }
+
+        async function cambiarRol(usuario, select, boton) {
+            limpiarMensajes();
+            boton.disabled = true;
+            select.disabled = true;
+            const resultado = await api(`/api/usuarios/${encodeURIComponent(usuario.id)}/rol`, {
+                method: "PUT",
+                body: { rol: select.value }
+            });
+            if (resultado.ok) {
+                await cargarUsuarios();
+                mostrarExito(`Rol de ${usuario.nombre} actualizado.`);
+                return;
+            }
+            mostrarError(mensajeError(resultado.datos));
+            boton.disabled = false;
+            select.disabled = false;
+        }
+
+        async function reactivarUsuario(usuario, boton) {
+            limpiarMensajes();
+            boton.disabled = true;
+            const resultado = await api(`/api/usuarios/${encodeURIComponent(usuario.id)}/reactivar`, {
+                method: "POST"
+            });
+            if (resultado.ok) {
+                await cargarUsuarios();
+                mostrarExito(`${usuario.nombre} reactivado.`);
+                return;
+            }
+            mostrarError(mensajeError(resultado.datos));
+            boton.disabled = false;
+        }
+
+        function crearTabla() {
+            const contenedor = crearElemento("div", undefined, "tabla-contenedor");
+            const tabla = crearElemento("table", undefined, "tabla");
+            const encabezado = crearElemento("thead");
+            const filaEncabezado = crearElemento("tr");
+            for (const texto of ["Nombre", "Correo", "Rol", "Estado", "Acciones"]) {
+                filaEncabezado.append(crearElemento("th", texto));
+            }
+            encabezado.append(filaEncabezado);
+            tabla.append(encabezado);
+
+            const cuerpo = crearElemento("tbody");
+            const inicio = (paginaActual - 1) * TAMANO_PAGINA;
+            for (const usuario of usuarios.slice(inicio, inicio + TAMANO_PAGINA)) {
+                const fila = crearElemento("tr");
+                const acciones = crearElemento("td");
+                const esPropio = usuario.id === usuarioActual.id;
+                const select = document.createElement("select");
+                select.title = esPropio ? "No puedes cambiar tu propio rol." : "Seleccionar rol";
+                for (const rol of ["Administrador", "Estandar"]) {
+                    const opcion = crearElemento("option", rol);
+                    opcion.value = rol;
+                    opcion.selected = usuario.rol === rol;
+                    select.append(opcion);
+                }
+                select.disabled = esPropio;
+                const confirmarRol = crearElemento("button", "Confirmar", "boton-secundario boton-pequeno");
+                confirmarRol.type = "button";
+                confirmarRol.title = esPropio ? "No puedes cambiar tu propio rol." : "Confirmar cambio de rol";
+                confirmarRol.disabled = esPropio;
+                confirmarRol.addEventListener("click", () => cambiarRol(usuario, select, confirmarRol));
+                acciones.append(select, confirmarRol);
+
+                if (usuario.desactivado) {
+                    const reactivar = crearElemento("button", "Reactivar", "boton-secundario boton-pequeno");
+                    reactivar.type = "button";
+                    reactivar.addEventListener("click", () => reactivarUsuario(usuario, reactivar));
+                    acciones.append(reactivar);
+                } else {
+                    const desactivar = crearElemento("button", "Desactivar", "boton-secundario boton-pequeno");
+                    desactivar.type = "button";
+                    desactivar.title = esPropio ? "No puedes desactivarte a ti mismo." : "Desactivar usuario";
+                    desactivar.disabled = esPropio;
+                    desactivar.addEventListener("click", () => abrirModalDesactivar(usuario, desactivar));
+                    acciones.append(desactivar);
+                }
+
+                fila.append(
+                    crearElemento("td", usuario.nombre),
+                    crearElemento("td", usuario.correo),
+                    crearElemento("td", usuario.rol),
+                    crearElemento("td", undefined)
+                );
+                fila.children[3].append(chipEstado(usuario));
+                fila.append(acciones);
+                cuerpo.append(fila);
+            }
+            tabla.append(cuerpo);
+            contenedor.append(tabla);
+            return contenedor;
+        }
+
+        function dibujarLista() {
+            listaUsuarios.replaceChildren();
+            paginacion.replaceChildren();
+            if (usuarios.length === 0) {
+                listaUsuarios.append(crearElemento("section", "No hay usuarios", "tarjeta tarjeta-vacia"));
+                return;
+            }
+            const totalPaginas = Math.ceil(usuarios.length / TAMANO_PAGINA);
+            listaUsuarios.append(crearTabla());
+            if (totalPaginas <= 1) {
+                return;
+            }
+            const anterior = crearElemento("button", "Anterior", "boton-secundario");
+            anterior.disabled = paginaActual <= 1;
+            anterior.addEventListener("click", () => {
+                paginaActual -= 1;
+                dibujarLista();
+            });
+            const texto = crearElemento("span", `Página ${paginaActual} de ${totalPaginas}`);
+            const siguiente = crearElemento("button", "Siguiente", "boton-secundario");
+            siguiente.disabled = paginaActual >= totalPaginas;
+            siguiente.addEventListener("click", () => {
+                paginaActual += 1;
+                dibujarLista();
+            });
+            paginacion.append(anterior, texto, siguiente);
+        }
+
+        async function cargarUsuarios() {
+            const resultado = await api("/api/usuarios");
+            if (!resultado.ok || !Array.isArray(resultado.datos)) {
+                listaUsuarios.replaceChildren();
+                paginacion.replaceChildren();
+                mostrarError(mensajeError(resultado.datos));
+                return;
+            }
+            usuarios = resultado.datos;
+            paginaActual = Math.min(paginaActual, Math.max(1, Math.ceil(usuarios.length / TAMANO_PAGINA)));
+            dibujarLista();
+        }
+
+        async function iniciarPagina() {
+            const resultadoLayout = await montarLayout("Usuarios");
+            usuarioActual = resultadoLayout.usuario;
+            if (usuarioActual.rol !== "Administrador") {
+                window.location.href = "index.html";
+                return;
+            }
+            principal = resultadoLayout.main;
+            const encabezado = crearElemento("div", undefined, "encabezado-seccion");
+            encabezado.append(crearElemento("h1", "Usuarios"));
+            areaExito = crearElemento("p", undefined, "mensaje-accion");
+            areaExito.setAttribute("role", "status");
+            areaExito.hidden = true;
+            areaError = crearElemento("p", undefined, "mensaje-error");
+            areaError.setAttribute("role", "alert");
+            areaError.hidden = true;
+            listaUsuarios = crearElemento("section");
+            paginacion = crearElemento("div", undefined, "paginacion");
+            principal.append(encabezado, areaExito, areaError, listaUsuarios, paginacion);
+            await cargarUsuarios();
+        }
+
+        iniciarPagina().catch((error) => {
+            document.body.textContent = error.message;
+        });
+    </script>
+</body>
+</html>
