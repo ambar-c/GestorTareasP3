@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Solicitudes de permiso - TaskSpace</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+    <script src="api.js"></script>
+    <script src="layout.js"></script>
+    <script>
+        const TAMANO_PAGINA = 8;
+        let paginaActual = 1;
+        let solicitudes = [];
+        let nombresUsuarios = new Map();
+        let principal;
+        let listaSolicitudes;
+        let paginacion;
+        let areaExito;
+        let areaError;
+
+        function crearElemento(tag, texto, clase) {
+            const elemento = document.createElement(tag);
+            if (texto !== undefined) {
+                elemento.textContent = texto;
+            }
+            if (clase) {
+                elemento.className = clase;
+            }
+            return elemento;
+        }
+
+        function mostrarExito(texto) {
+            areaExito.textContent = texto;
+            areaExito.hidden = false;
+        }
+
+        function mostrarError(texto) {
+            areaError.textContent = texto;
+            areaError.hidden = false;
+        }
+
+        function limpiarMensajes() {
+            areaExito.textContent = "";
+            areaExito.hidden = true;
+            areaError.textContent = "";
+            areaError.hidden = true;
+        }
+
+        function nombrePermiso(permiso) {
+            return permiso === 0 ? "Crear proyecto" : String(permiso);
+        }
+
+        function crearModalRechazo(solicitud) {
+            limpiarMensajes();
+            const fondo = crearElemento("div", undefined, "modal-fondo");
+            fondo.setAttribute("role", "dialog");
+            fondo.setAttribute("aria-modal", "true");
+            const modal = crearElemento("section", undefined, "modal");
+            const formulario = crearElemento("form");
+            const titulo = crearElemento("h2", "Rechazar solicitud");
+            const campo = crearElemento("div", undefined, "campo");
+            const etiqueta = crearElemento("label", "Motivo");
+            const motivo = document.createElement("textarea");
+            motivo.id = "motivo-rechazo";
+            motivo.required = true;
+            motivo.minLength = 1;
+            motivo.rows = 4;
+            etiqueta.htmlFor = motivo.id;
+            campo.append(etiqueta, motivo);
+            const error = crearElemento("p", undefined, "mensaje-error");
+            error.setAttribute("role", "alert");
+            error.hidden = true;
+            const acciones = crearElemento("div", undefined, "acciones-modal");
+            const cancelar = crearElemento("button", "Cancelar", "boton-secundario");
+            cancelar.type = "button";
+            const rechazar = crearElemento("button", "Rechazar", "boton-principal");
+            rechazar.type = "submit";
+            acciones.append(cancelar, rechazar);
+            formulario.append(campo, error, acciones);
+            modal.append(titulo, formulario);
+            fondo.append(modal);
+
+            const cerrar = () => {
+                document.removeEventListener("keydown", cerrarConEscape);
+                fondo.remove();
+            };
+            const cerrarConEscape = (evento) => {
+                if (evento.key === "Escape") {
+                    cerrar();
+                }
+            };
+            document.addEventListener("keydown", cerrarConEscape);
+            fondo.addEventListener("click", (evento) => {
+                if (evento.target === fondo) {
+                    cerrar();
+                }
+            });
+            cancelar.addEventListener("click", cerrar);
+            formulario.addEventListener("submit", async (evento) => {
+                evento.preventDefault();
+                error.hidden = true;
+                const motivoNormalizado = motivo.value.trim();
+                if (!motivoNormalizado) {
+                    error.textContent = "Escribe el motivo del rechazo";
+                    error.hidden = false;
+                    motivo.focus();
+                    return;
+                }
+                rechazar.disabled = true;
+                const resultado = await api(`/api/solicitudes-permisos/${encodeURIComponent(solicitud.id)}/rechazar`, {
+                    method: "POST",
+                    body: { motivo: motivoNormalizado }
+                });
+                if (resultado.ok) {
+                    cerrar();
+                    await cargarSolicitudes();
+                    mostrarExito(`Solicitud de ${nombrePermiso(solicitud.permisoSolicitado)} rechazada.`);
+                    return;
+                }
+                error.textContent = mensajeError(resultado.datos);
+                error.hidden = false;
+                rechazar.disabled = false;
+                if (resultado.estado === 409 || resultado.estado === 404) {
+                    cerrar();
+                    const texto = mensajeError(resultado.datos);
+                    await cargarSolicitudes();
+                    mostrarError(texto);
+                }
+            });
+            document.body.append(fondo);
+            motivo.focus();
+        }
+
+        async function aprobarSolicitud(solicitud, boton) {
+            limpiarMensajes();
+            boton.disabled = true;
+            const resultado = await api(`/api/solicitudes-permisos/${encodeURIComponent(solicitud.id)}/aprobar`, {
+                method: "POST"
+            });
+            if (resultado.ok) {
+                await cargarSolicitudes();
+                mostrarExito(`Solicitud de ${nombrePermiso(solicitud.permisoSolicitado)} aprobada.`);
+                return;
+            }
+            const texto = mensajeError(resultado.datos);
+            await cargarSolicitudes();
+            mostrarError(texto);
+        }
+
+        function crearTabla() {
+            const contenedor = crearElemento("div", undefined, "tabla-contenedor");
+            const tabla = crearElemento("table", undefined, "tabla");
+            const encabezado = crearElemento("thead");
+            const filaEncabezado = crearElemento("tr");
+            for (const texto of ["Solicitante", "Permiso", "Fecha", "Acciones"]) {
+                filaEncabezado.append(crearElemento("th", texto));
+            }
+            encabezado.append(filaEncabezado);
+            tabla.append(encabezado);
+
+            const cuerpo = crearElemento("tbody");
+            const inicio = (paginaActual - 1) * TAMANO_PAGINA;
+            for (const solicitud of solicitudes.slice(inicio, inicio + TAMANO_PAGINA)) {
+                const fila = crearElemento("tr");
+                const acciones = crearElemento("td");
+                const aprobar = crearElemento("button", "Aprobar", "boton-principal boton-pequeno");
+                aprobar.type = "button";
+                aprobar.addEventListener("click", () => aprobarSolicitud(solicitud, aprobar));
+                const rechazar = crearElemento("button", "Rechazar", "boton-secundario boton-pequeno");
+                rechazar.type = "button";
+                rechazar.addEventListener("click", () => crearModalRechazo(solicitud));
+                acciones.append(aprobar, rechazar);
+                fila.append(
+                    crearElemento("td", nombresUsuarios.get(solicitud.idSolicitante) ?? "Usuario desconocido"),
+                    crearElemento("td", nombrePermiso(solicitud.permisoSolicitado)),
+                    crearElemento("td", formatearFecha(solicitud.fechaCreacion)),
+                    acciones
+                );
+                cuerpo.append(fila);
+            }
+            tabla.append(cuerpo);
+            contenedor.append(tabla);
+            return contenedor;
+        }
+
+        function dibujarLista() {
+            listaSolicitudes.replaceChildren();
+            paginacion.replaceChildren();
+            if (solicitudes.length === 0) {
+                listaSolicitudes.append(crearElemento("section", "No hay solicitudes pendientes", "tarjeta tarjeta-vacia"));
+                return;
+            }
+            const totalPaginas = Math.ceil(solicitudes.length / TAMANO_PAGINA);
+            listaSolicitudes.append(crearTabla());
+            if (totalPaginas <= 1) {
+                return;
+            }
+            const anterior = crearElemento("button", "Anterior", "boton-secundario");
+            anterior.disabled = paginaActual <= 1;
+            anterior.addEventListener("click", () => {
+                paginaActual -= 1;
+                dibujarLista();
+            });
+            const texto = crearElemento("span", `Página ${paginaActual} de ${totalPaginas}`);
+            const siguiente = crearElemento("button", "Siguiente", "boton-secundario");
+            siguiente.disabled = paginaActual >= totalPaginas;
+            siguiente.addEventListener("click", () => {
+                paginaActual += 1;
+                dibujarLista();
+            });
+            paginacion.append(anterior, texto, siguiente);
+        }
+
+        async function cargarSolicitudes() {
+            const resultado = await api("/api/solicitudes-permisos/pendientes");
+            if (!resultado.ok || !Array.isArray(resultado.datos)) {
+                listaSolicitudes.replaceChildren();
+                paginacion.replaceChildren();
+                mostrarError(mensajeError(resultado.datos));
+                return;
+            }
+            solicitudes = resultado.datos.slice().sort((primera, segunda) =>
+                fechaApiComoDate(primera.fechaCreacion) - fechaApiComoDate(segunda.fechaCreacion));
+            paginaActual = Math.min(paginaActual, Math.max(1, Math.ceil(solicitudes.length / TAMANO_PAGINA)));
+            dibujarLista();
+        }
+
+        async function iniciarPagina() {
+            const resultadoLayout = await montarLayout("Solicitudes");
+            if (resultadoLayout.usuario.rol !== "Administrador") {
+                window.location.href = "index.html";
+                return;
+            }
+            principal = resultadoLayout.main;
+            const usuariosResultado = await api("/api/usuarios");
+            if (usuariosResultado.ok && Array.isArray(usuariosResultado.datos)) {
+                nombresUsuarios = new Map(usuariosResultado.datos.map((usuario) => [usuario.id, usuario.nombre]));
+            }
+
+            const encabezado = crearElemento("div", undefined, "encabezado-seccion");
+            encabezado.append(crearElemento("h1", "Solicitudes de permiso"));
+            areaExito = crearElemento("p", undefined, "mensaje-accion");
+            areaExito.setAttribute("role", "status");
+            areaExito.hidden = true;
+            areaError = crearElemento("p", undefined, "mensaje-error");
+            areaError.setAttribute("role", "alert");
+            areaError.hidden = true;
+            listaSolicitudes = crearElemento("section");
+            paginacion = crearElemento("div", undefined, "paginacion");
+            principal.append(encabezado, areaExito, areaError, listaSolicitudes, paginacion);
+            await cargarSolicitudes();
+        }
+
+        iniciarPagina().catch((error) => {
+            document.body.textContent = error.message;
+        });
+    </script>
+</body>
+</html>

@@ -60,6 +60,9 @@ async function montarLayout(paginaActiva) {
         { pagina: "mis tareas", texto: "Mis tareas", href: "mis-tareas.html" },
         { pagina: "notificaciones", texto: "Notificaciones", href: "notificaciones.html" }
     ];
+    if (usuario.rol === "Administrador") {
+        enlaces.push({ pagina: "solicitudes", texto: "Solicitudes", href: "solicitudes.html" });
+    }
 
     for (const enlace of enlaces) {
         const elemento = document.createElement("a");
