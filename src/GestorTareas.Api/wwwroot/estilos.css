@@ -121,6 +121,28 @@ input:focus {
     color: var(--pendiente-texto);
 }
 
+.mensaje-exito {
+    margin: 0.75rem 0;
+    border-radius: 0.55rem;
+    padding: 0.7rem 0.8rem;
+    background: var(--completada-fondo);
+    color: var(--completada-texto);
+}
+
+.boton-texto {
+    display: block;
+    margin: 0.9rem auto 0;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--vino);
+    text-decoration: underline;
+}
+
+.boton-texto:hover {
+    color: var(--vino-hover);
+}
+
 .chip {
     display: inline-block;
     border-radius: 999px;
@@ -167,6 +189,12 @@ input:focus {
 
 .tarjeta-login .boton-principal {
     width: 100%;
+}
+
+.enlace-formulario {
+    display: block;
+    margin-top: 1rem;
+    text-align: center;
 }
 
 .pagina-inicio {

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Crear cuenta - GestorTareasP3</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body class="pagina-login">
+    <main class="tarjeta tarjeta-login">
+        <h1>Crear cuenta</h1>
+        <p class="texto-suave">Regístrate en GestorTareasP3.</p>
+        <form id="formulario-registro">
+            <div class="campo">
+                <label for="nombre">Nombre</label>
+                <input id="nombre" name="nombre" type="text" autocomplete="name" required>
+            </div>
+            <div class="campo">
+                <label for="correo">Correo</label>
+                <input id="correo" name="correo" type="email" autocomplete="email" required>
+            </div>
+            <div class="campo">
+                <label for="contrasena">Contraseña</label>
+                <input id="contrasena" name="contrasena" type="password" autocomplete="new-password" required>
+                <small class="texto-suave">Mínimo 8 caracteres, con al menos una letra y un número.</small>
+            </div>
+            <div class="campo">
+                <label for="confirmar-contrasena">Confirmar contraseña</label>
+                <input id="confirmar-contrasena" name="confirmar-contrasena" type="password" autocomplete="new-password" required>
+            </div>
+            <p id="error-registro" class="mensaje-error" role="alert" hidden></p>
+            <button id="boton-registro" class="boton-principal" type="submit">Crear cuenta</button>
+        </form>
+        <p id="registro-exitoso" class="mensaje-exito" role="status" hidden>
+            <span id="texto-registro-exitoso"></span>
+            <a href="login.html">Inicia sesión</a>
+        </p>
+        <a class="enlace-formulario" href="login.html">¿Ya tienes cuenta? Inicia sesión</a>
+    </main>
+    <script src="api.js"></script>
+    <script>
+        if (obtenerToken()) {
+            window.location.href = "index.html";
+        }
+
+        const formularioRegistro = document.getElementById("formulario-registro");
+        const botonRegistro = document.getElementById("boton-registro");
+        const errorRegistro = document.getElementById("error-registro");
+        const registroExitoso = document.getElementById("registro-exitoso");
+        const textoRegistroExitoso = document.getElementById("texto-registro-exitoso");
+
+        formularioRegistro.addEventListener("submit", async (evento) => {
+            evento.preventDefault();
+            errorRegistro.hidden = true;
+
+            if (formularioRegistro.contrasena.value !== formularioRegistro["confirmar-contrasena"].value) {
+                errorRegistro.textContent = "Las contraseñas no coinciden.";
+                errorRegistro.hidden = false;
+                return;
+            }
+
+            botonRegistro.disabled = true;
+            const resultado = await api("/api/registro", {
+                method: "POST",
+                body: {
+                    nombre: formularioRegistro.nombre.value,
+                    correo: formularioRegistro.correo.value,
+                    contrasena: formularioRegistro.contrasena.value
+                }
+            });
+
+            if (resultado.estado === 201) {
+                formularioRegistro.hidden = true;
+                textoRegistroExitoso.textContent = "Cuenta creada. Te enviamos un enlace de activación a tu correo. Ábrelo para activar la cuenta y luego inicia sesión. ";
+                registroExitoso.hidden = false;
+                return;
+            }
+
+            errorRegistro.textContent = mensajeError(resultado.datos);
+            errorRegistro.hidden = false;
+            botonRegistro.disabled = false;
+        });
+    </script>
+</body>
+</html>

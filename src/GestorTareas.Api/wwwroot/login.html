@@ -22,6 +22,9 @@
             <p id="error-login" class="mensaje-error" role="alert" hidden></p>
             <button id="boton-login" class="boton-principal" type="submit">Iniciar sesión</button>
         </form>
+        <button id="boton-reenviar" class="boton-texto" type="button">Reenviar enlace de activación</button>
+        <p id="mensaje-activacion" class="mensaje-exito" role="status" hidden></p>
+        <a class="enlace-formulario" href="registro.html">¿No tienes cuenta? Regístrate</a>
     </main>
     <script src="api.js"></script>
     <script>
@@ -32,6 +35,8 @@
         const formularioLogin = document.getElementById("formulario-login");
         const botonLogin = document.getElementById("boton-login");
         const errorLogin = document.getElementById("error-login");
+        const botonReenviar = document.getElementById("boton-reenviar");
+        const mensajeActivacion = document.getElementById("mensaje-activacion");
 
         formularioLogin.addEventListener("submit", async (evento) => {
             evento.preventDefault();
@@ -55,6 +60,34 @@
             errorLogin.textContent = mensajeError(resultado.datos);
             errorLogin.hidden = false;
             botonLogin.disabled = false;
+        });
+
+        botonReenviar.addEventListener("click", async () => {
+            errorLogin.hidden = true;
+            mensajeActivacion.hidden = true;
+            const correo = formularioLogin.correo.value.trim();
+
+            if (!correo) {
+                errorLogin.textContent = "Escribe tu correo primero.";
+                errorLogin.hidden = false;
+                return;
+            }
+
+            botonReenviar.disabled = true;
+            const resultado = await api("/api/activacion/reenviar", {
+                method: "POST",
+                body: { correo }
+            });
+
+            if (resultado.ok && resultado.datos && typeof resultado.datos.mensaje === "string") {
+                mensajeActivacion.textContent = resultado.datos.mensaje;
+                mensajeActivacion.hidden = false;
+            } else {
+                errorLogin.textContent = mensajeError(resultado.datos);
+                errorLogin.hidden = false;
+            }
+
+            botonReenviar.disabled = false;
         });
     </script>
 </body>
