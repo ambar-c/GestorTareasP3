@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mis tareas - GestorTareasP3</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+    <script src="api.js"></script>
+    <script src="layout.js"></script>
+    <script src="tareas.js"></script>
+    <script>
+        const TAMANO_PAGINA = 8;
+        let paginaActual = 1;
+        let filtroEstado = "";
+        let usuarioActual;
+        let prioridades = new Map();
+        let principal;
+        let areaMensajes;
+
+        function crearElemento(tag, texto, clase) {
+            const elemento = document.createElement(tag);
+            if (texto !== undefined) {
+                elemento.textContent = texto;
+            }
+            if (clase) {
+                elemento.className = clase;
+            }
+            return elemento;
+        }
+
+        function limpiarMensaje() {
+            areaMensajes.textContent = "";
+            areaMensajes.hidden = true;
+            areaMensajes.className = "mensaje-accion";
+        }
+
+        function mostrarMensaje(texto, esError = false) {
+            areaMensajes.textContent = texto;
+            areaMensajes.className = esError ? "mensaje-error" : "mensaje-accion";
+            areaMensajes.hidden = false;
+        }
+
+        function mensajeEstado(estado) {
+            const mensajes = {
+                EnProgreso: "Tarea iniciada.",
+                Completada: "Tarea completada.",
+                Pendiente: "Tarea devuelta a pendiente."
+            };
+            return mensajes[estado];
+        }
+
+        function crearFiltros() {
+            const filtros = crearElemento("div", undefined, "filtros-tareas");
+            const campo = crearElemento("div", undefined, "campo");
+            const etiqueta = crearElemento("label", "Estado");
+            const select = document.createElement("select");
+            select.id = "filtro-estado-mis-tareas";
+            etiqueta.htmlFor = select.id;
+            const estados = [
+                ["", "Todos"],
+                ["Pendiente", "Pendiente"],
+                ["EnProgreso", "En curso"],
+                ["Completada", "Completada"],
+                ["Cancelada", "Cancelada"]
+            ];
+            for (const [valor, texto] of estados) {
+                const opcion = crearElemento("option", texto);
+                opcion.value = valor;
+                select.append(opcion);
+            }
+            select.value = filtroEstado;
+            select.addEventListener("change", async () => {
+                filtroEstado = select.value;
+                paginaActual = 1;
+                await cargarTareas();
+            });
+            campo.append(etiqueta, select);
+            filtros.append(campo);
+            return filtros;
+        }
+
+        async function ejecutarAccion(tarea, accion, boton) {
+            limpiarMensaje();
+            boton.disabled = true;
+            const resultado = await cambiarEstado(tarea.id, accion.estado, null);
+            if (resultado.ok) {
+                await cargarTareas();
+                mostrarMensaje(mensajeEstado(accion.estado));
+                return;
+            }
+            mostrarMensaje(mensajeError(resultado.datos), true);
+            boton.disabled = false;
+        }
+
+        function crearTabla(tareas) {
+            const contenedor = crearElemento("div", undefined, "tabla-contenedor");
+            const tabla = crearElemento("table", undefined, "tabla");
+            const encabezado = crearElemento("thead");
+            const filaEncabezado = crearElemento("tr");
+            for (const texto of ["Título", "Prioridad", "Estado", "Fecha de creación", "Acciones"]) {
+                filaEncabezado.append(crearElemento("th", texto));
+            }
+            encabezado.append(filaEncabezado);
+            tabla.append(encabezado);
+
+            const cuerpo = crearElemento("tbody");
+            for (const tarea of tareas) {
+                const fila = crearElemento("tr");
+                const titulo = crearElemento("td");
+                titulo.append(crearElemento("span", tarea.titulo));
+                if (tarea.motivoCancelacion) {
+                    titulo.append(crearElemento("small", tarea.motivoCancelacion, "motivo-cancelacion"));
+                }
+
+                const prioridad = prioridades.get(tarea.prioridadId) ?? "Prioridad desconocida";
+                const estado = crearElemento("td");
+                const chip = crearElemento("span", etiquetaEstado(tarea.estado), "chip");
+                const clase = claseEstado(tarea.estado);
+                if (clase) {
+                    chip.classList.add(clase);
+                }
+                estado.append(chip);
+
+                const acciones = crearElemento("td");
+                for (const accion of accionesDeEstado(tarea, usuarioActual)) {
+                    if (accion.pideMotivo) {
+                        continue;
+                    }
+                    const boton = crearElemento("button", accion.etiqueta, "boton-secundario boton-pequeno");
+                    boton.type = "button";
+                    boton.addEventListener("click", () => ejecutarAccion(tarea, accion, boton));
+                    acciones.append(boton);
+                }
+
+                fila.append(
+                    titulo,
+                    crearElemento("td", prioridad),
+                    estado,
+                    crearElemento("td", new Date(tarea.fechaCreacion).toLocaleDateString("es-ES")),
+                    acciones
+                );
+                cuerpo.append(fila);
+            }
+            tabla.append(cuerpo);
+            contenedor.append(tabla);
+            return contenedor;
+        }
+
+        async function cargarTareas() {
+            areaMensajes = crearElemento("p", undefined, "mensaje-accion");
+            areaMensajes.setAttribute("role", "status");
+            areaMensajes.hidden = true;
+            principal.replaceChildren(
+                crearElemento("div", undefined, "encabezado-seccion"),
+                crearFiltros(),
+                areaMensajes
+            );
+            const encabezado = principal.querySelector(".encabezado-seccion");
+            encabezado.append(crearElemento("h1", "Mis tareas"));
+
+            const lista = crearElemento("div");
+            const paginacion = crearElemento("div", undefined, "paginacion");
+            const parametros = new URLSearchParams({
+                pagina: String(paginaActual),
+                tamano: String(TAMANO_PAGINA)
+            });
+            if (filtroEstado) {
+                parametros.set("estado", filtroEstado);
+            }
+            const resultado = await api(`/api/tareas/mias?${parametros}`);
+            if (!resultado.ok) {
+                lista.append(crearElemento("p", mensajeError(resultado.datos), "mensaje-error"));
+                principal.append(lista);
+                return;
+            }
+
+            const pagina = resultado.datos;
+            const totalPaginas = Math.max(1, Math.ceil(pagina.total / TAMANO_PAGINA));
+            if (pagina.total === 0) {
+                const texto = filtroEstado
+                    ? "Ninguna tarea coincide con el filtro"
+                    : "No tienes tareas asignadas";
+                lista.append(crearElemento("section", texto, "tarjeta tarjeta-vacia"));
+            } else {
+                lista.append(crearTabla(pagina.elementos));
+            }
+            principal.append(lista);
+
+            if (totalPaginas > 1) {
+                const anterior = crearElemento("button", "Anterior", "boton-secundario");
+                anterior.disabled = paginaActual <= 1;
+                anterior.addEventListener("click", async () => {
+                    paginaActual -= 1;
+                    await cargarTareas();
+                });
+                const textoPagina = crearElemento("span", `Página ${paginaActual} de ${totalPaginas}`);
+                const siguiente = crearElemento("button", "Siguiente", "boton-secundario");
+                siguiente.disabled = paginaActual >= totalPaginas;
+                siguiente.addEventListener("click", async () => {
+                    paginaActual += 1;
+                    await cargarTareas();
+                });
+                paginacion.append(anterior, textoPagina, siguiente);
+                principal.append(paginacion);
+            }
+        }
+
+        async function iniciarPagina() {
+            const resultadoLayout = await montarLayout("Mis tareas");
+            usuarioActual = resultadoLayout.usuario;
+            principal = resultadoLayout.main;
+            const prioridadesResultado = await api("/api/prioridades");
+            if (prioridadesResultado.ok && Array.isArray(prioridadesResultado.datos)) {
+                prioridades = new Map(prioridadesResultado.datos.map((prioridad) => [prioridad.id, prioridad.nombre]));
+            }
+            await cargarTareas();
+        }
+
+        iniciarPagina().catch((error) => {
+            document.body.textContent = error.message;
+        });
+    </script>
+</body>
+</html>
