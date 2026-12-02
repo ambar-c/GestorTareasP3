@@ -214,3 +214,243 @@ input:focus {
 .texto-suave {
     color: var(--texto-suave);
 }
+
+body:has(.barra-lateral) {
+    display: flex;
+    min-height: 100vh;
+}
+
+.barra-lateral {
+    display: flex;
+    width: 16rem;
+    flex: 0 0 16rem;
+    flex-direction: column;
+    padding: 1.25rem 1rem;
+    background: var(--vino);
+    color: #fff;
+}
+
+.marca {
+    margin: 0.25rem 0 2rem;
+    color: #fff;
+    font-size: 1.35rem;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.navegacion {
+    display: grid;
+    gap: 0.4rem;
+}
+
+.navegacion a {
+    border-radius: 0.6rem;
+    padding: 0.7rem 0.8rem;
+    color: #fff;
+    text-decoration: none;
+}
+
+.navegacion a:hover,
+.navegacion a.activo {
+    background: color-mix(in srgb, #fff 24%, transparent);
+}
+
+.pie-barra {
+    margin-top: auto;
+    border-top: 1px solid color-mix(in srgb, #fff 28%, transparent);
+    padding-top: 1rem;
+}
+
+.identidad-usuario {
+    margin: 0 0 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.boton-cerrar-sesion {
+    width: 100%;
+    border: 1px solid color-mix(in srgb, #fff 60%, transparent);
+    border-radius: 0.5rem;
+    padding: 0.55rem 0.7rem;
+    background: transparent;
+    color: #fff;
+}
+
+.boton-cerrar-sesion:hover {
+    background: color-mix(in srgb, #fff 18%, transparent);
+}
+
+.contenido-principal {
+    width: min(100%, 78rem);
+    margin: 0 auto;
+    padding: 2rem clamp(1rem, 4vw, 3rem);
+}
+
+.encabezado-pagina {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.encabezado-pagina h1 {
+    margin: 0;
+    color: var(--vino);
+}
+
+.tabla-contenedor {
+    overflow-x: auto;
+    border: 1px solid var(--borde);
+    border-radius: 0.8rem;
+    background: #fff;
+}
+
+.tabla {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.tabla th,
+.tabla td {
+    border-bottom: 1px solid var(--borde);
+    padding: 0.85rem 1rem;
+    white-space: nowrap;
+}
+
+.tabla th {
+    background: var(--tarjeta);
+    color: var(--vino);
+}
+
+.tabla tr:last-child td {
+    border-bottom: 0;
+}
+
+.tabla a {
+    font-weight: 700;
+}
+
+.tabla .chip {
+    padding: 4px 12px;
+    vertical-align: middle;
+}
+
+.paginacion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.mensaje-vacio {
+    margin: 0;
+    padding: 1.5rem;
+    color: var(--texto-suave);
+    text-align: center;
+}
+
+.tarjeta-vacia {
+    max-width: 36rem;
+    margin: 2rem auto;
+    padding: 2rem;
+    text-align: center;
+}
+
+.tarjeta-vacia h2 {
+    margin-top: 0;
+    color: var(--vino);
+}
+
+.tarjeta-vacia p {
+    color: var(--texto-suave);
+}
+
+.seccion-secundaria {
+    margin-top: 2rem;
+}
+
+.seccion-secundaria h2 {
+    color: var(--vino);
+    font-size: 1.35rem;
+}
+
+.modal-fondo {
+    position: fixed;
+    z-index: 10;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgb(59 26 36 / 45%);
+}
+
+.modal {
+    width: min(100%, 30rem);
+    border: 1px solid var(--borde);
+    border-radius: 0.9rem;
+    background: var(--fondo);
+    padding: 1.25rem;
+    box-shadow: 0 1rem 3rem rgb(59 26 36 / 20%);
+}
+
+.modal h2 {
+    margin-top: 0;
+    color: var(--vino);
+}
+
+.acciones-modal {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    margin-top: 1rem;
+}
+
+@media (max-width: 800px) {
+    body:has(.barra-lateral) {
+        display: block;
+    }
+
+    .barra-lateral {
+        width: 100%;
+        padding: 0.75rem 1rem;
+    }
+
+    .marca {
+        margin: 0 0 0.65rem;
+    }
+
+    .navegacion {
+        display: flex;
+        overflow-x: auto;
+    }
+
+    .navegacion a {
+        white-space: nowrap;
+    }
+
+    .pie-barra {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-top: 0.65rem;
+        padding-top: 0.65rem;
+    }
+
+    .identidad-usuario {
+        margin: 0;
+    }
+
+    .boton-cerrar-sesion {
+        width: auto;
+    }
+
+    .contenido-principal {
+        padding-top: 1.25rem;
+    }
+}
