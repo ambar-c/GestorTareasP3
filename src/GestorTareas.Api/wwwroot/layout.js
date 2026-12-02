@@ -50,7 +50,7 @@ async function montarLayout(paginaActiva) {
     const marca = document.createElement("a");
     marca.className = "marca";
     marca.href = "index.html";
-    marca.textContent = "GestorTareasP3";
+    marca.textContent = "TaskSpace";
     barraLateral.append(marca);
 
     const navegacion = document.createElement("nav");
@@ -79,7 +79,6 @@ async function montarLayout(paginaActiva) {
         navegacion.append(elemento);
     }
     barraLateral.append(navegacion);
-    actualizarInsigniaNotificaciones();
 
     const pieBarra = document.createElement("div");
     pieBarra.className = "pie-barra";
@@ -97,6 +96,7 @@ async function montarLayout(paginaActiva) {
     const principal = document.createElement("main");
     principal.className = "contenido-principal";
     document.body.append(barraLateral, principal);
+    actualizarInsigniaNotificaciones();
 
     return { usuario, main: principal };
 }
