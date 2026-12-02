@@ -151,6 +151,54 @@ docker compose run --rm enviador
 Sin una clave real en `CLIMA_API_KEY`, el resumen del proyecto responde `503` y el resto
 del proyecto funciona. Consulta el detalle en «API externa».
 
+## Interfaz web (TaskSpace)
+
+La interfaz está hecha con HTML, CSS y JavaScript puro, sin frameworks ni CDN. La sirve la
+propia API desde `wwwroot`, en el mismo origen; por eso no hace falta configurar CORS.
+
+### Cómo abrirla
+
+Levanta el proyecto como se explica en «Contenedor» y entra en
+`http://localhost:5065`. Para trabajar sobre los archivos sin reconstruir la imagen, usa:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+```
+
+Al cambiar archivos de `wwwroot`, recarga el navegador con `Ctrl+F5`.
+
+### Pantallas
+
+| Pantalla | Archivo | Rol |
+|---|---|---|
+| Inicio de sesión | `login.html` | Todos |
+| Registro | `registro.html` | Todos |
+| Proyectos (lista y solicitud para crear) | `index.html` | Todos |
+| Proyecto (resumen, tareas, ciudad, clima, asignación y estados) | `proyecto.html` | Todos |
+| Mis tareas | `mis-tareas.html` | Todos |
+| Notificaciones | `notificaciones.html` | Todos |
+| Documentos | `documentos.html` | Todos |
+| Solicitudes de permiso | `solicitudes.html` | Administrador |
+| Usuarios | `usuarios.html` | Administrador |
+
+### Decisiones de diseño
+
+- El token de sesión se guarda en `sessionStorage` y se envía como Bearer.
+- El texto recibido de la API se coloca con `textContent`, nunca con `innerHTML`.
+- Las fechas llegan en UTC sin zona y se convierten a la zona del navegador con `formatearFecha`.
+- Las descargas usan `fetch` con el token y un `blob`, porque la ruta exige autenticación.
+- Ocultar enlaces según el rol es solo comodidad visual; la seguridad la aplica la API.
+
+### Limitaciones conocidas (versión 2)
+
+- «Mis tareas» no muestra el nombre del proyecto.
+- No hay directorio de usuarios para quienes no son Administradores.
+- No existe fecha de entrega.
+- La API no impide solicitudes de permiso pendientes duplicadas.
+- No hay endpoint para leer las preferencias de notificación.
+- Los enlaces de activación muestran JSON.
+- La API de documentos no restringe el tipo de archivo y el borrado es lógico.
+
 ## Cómo ejecutar
 
 La forma principal de ejecutar el proyecto es la sección «Contenedor».
