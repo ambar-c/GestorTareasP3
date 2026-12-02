@@ -40,7 +40,8 @@ public sealed record ProgresoProyecto(
 public sealed record ResultadoProgresoProyecto(
     EstadoConsultaProyecto Estado,
     string? Error,
-    ProgresoProyecto? Progreso);
+    ProgresoProyecto? Progreso,
+    string? Ciudad);
 
 public sealed record ResultadoObtenerProyecto(
     EstadoConsultaProyecto Estado,
@@ -188,6 +189,7 @@ public sealed class ServicioProyectos(
             return new ResultadoProgresoProyecto(
                 EstadoConsultaProyecto.NoEncontrado,
                 "El proyecto no existe.",
+                null,
                 null);
         }
 
@@ -196,6 +198,7 @@ public sealed class ServicioProyectos(
             return new ResultadoProgresoProyecto(
                 EstadoConsultaProyecto.SinPermiso,
                 "No tienes permiso para consultar el progreso del proyecto.",
+                null,
                 null);
         }
 
@@ -226,7 +229,8 @@ public sealed class ServicioProyectos(
                 enProgreso,
                 completadas,
                 canceladas,
-                porcentajeCompletado));
+                porcentajeCompletado),
+            proyecto.Ciudad);
     }
 
     public async Task<ResultadoAsignarCiudadProyecto> AsignarCiudadAsync(
