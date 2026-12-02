@@ -292,7 +292,11 @@
             if (!proyectoResultado.ok) {
                 const volver = crearElemento("a", "← Proyectos", "enlace-volver");
                 volver.href = "index.html";
-                principal.append(crearElemento("p", mensajeError(proyectoResultado.datos), "mensaje-error"), volver);
+                const mensaje = proyectoResultado.estado === 404
+                    && (!proyectoResultado.datos || typeof proyectoResultado.datos.error !== "string")
+                    ? "Proyecto no encontrado."
+                    : mensajeError(proyectoResultado.datos);
+                principal.append(crearElemento("p", mensaje, "mensaje-error"), volver);
                 return;
             }
             datosProyecto = proyectoResultado.datos;
