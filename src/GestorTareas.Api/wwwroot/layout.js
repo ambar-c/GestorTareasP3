@@ -29,7 +29,7 @@ async function montarLayout(paginaActiva) {
         const elemento = document.createElement("a");
         elemento.href = enlace.href;
         elemento.textContent = enlace.texto;
-        if (enlace.pagina === paginaActiva) {
+        if (enlace.pagina.toLowerCase() === paginaActiva.toLowerCase()) {
             elemento.className = "activo";
             elemento.setAttribute("aria-current", "page");
         }
