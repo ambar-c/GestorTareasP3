@@ -271,6 +271,10 @@ body:has(.barra-lateral) {
     vertical-align: middle;
 }
 
+.insignia-notificaciones[hidden] {
+    display: none;
+}
+
 .pie-barra {
     margin-top: auto;
     border-top: 1px solid color-mix(in srgb, #fff 28%, transparent);
