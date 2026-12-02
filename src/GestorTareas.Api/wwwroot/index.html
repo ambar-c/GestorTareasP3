@@ -3,41 +3,321 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>GestorTareasP3</title>
+    <title>Proyectos - GestorTareasP3</title>
     <link rel="stylesheet" href="estilos.css">
 </head>
-<body class="pagina-inicio">
-    <main class="tarjeta">
-        <div class="encabezado-inicio">
-            <div>
-                <h1 id="saludo">Cargando...</h1>
-                <p id="error-inicio" class="mensaje-error" role="alert" hidden></p>
-            </div>
-            <button id="boton-cerrar-sesion" class="boton-secundario" type="button">Cerrar sesión</button>
-        </div>
-    </main>
+<body>
     <script src="api.js"></script>
+    <script src="layout.js"></script>
     <script>
-        requerirSesion();
+        const TAMANO_PAGINA = 5;
+        let paginaActual = 1;
+        let elementoPrincipal;
+        let solicitudesPermiso = [];
+        let contenedorSolicitudes;
 
-        const saludo = document.getElementById("saludo");
-        const errorInicio = document.getElementById("error-inicio");
-        const botonCerrarSesion = document.getElementById("boton-cerrar-sesion");
+        const nombresPermisos = {
+            0: "Crear proyecto"
+        };
+        const nombresEstados = {
+            0: "Pendiente",
+            1: "Aprobada",
+            2: "Aplicada",
+            3: "Rechazada"
+        };
 
-        botonCerrarSesion.addEventListener("click", cerrarSesion);
+        function crearElemento(tag, texto, clase) {
+            const elemento = document.createElement(tag);
+            if (texto !== undefined) {
+                elemento.textContent = texto;
+            }
+            if (clase) {
+                elemento.className = clase;
+            }
+            return elemento;
+        }
 
-        async function cargarUsuario() {
-            const resultado = await api("/api/yo");
+        function mostrarError(contenedor, texto) {
+            contenedor.textContent = texto;
+            contenedor.hidden = false;
+        }
+
+        function crearTablaProyectos(elementos) {
+            const contenedor = crearElemento("div", undefined, "tabla-contenedor");
+            const tabla = crearElemento("table", undefined, "tabla");
+            const encabezado = crearElemento("thead");
+            const filaEncabezado = crearElemento("tr");
+            for (const texto of ["Nombre", "Ciudad", "Fecha de creación"]) {
+                filaEncabezado.append(crearElemento("th", texto));
+            }
+            encabezado.append(filaEncabezado);
+            tabla.append(encabezado);
+
+            const cuerpo = crearElemento("tbody");
+            for (const proyecto of elementos) {
+                const fila = crearElemento("tr");
+                const celdaNombre = crearElemento("td");
+                const enlace = crearElemento("a", proyecto.nombre);
+                enlace.href = `proyecto.html?id=${encodeURIComponent(proyecto.id)}`;
+                celdaNombre.append(enlace);
+                fila.append(
+                    celdaNombre,
+                    crearElemento("td", proyecto.ciudad ?? "—"),
+                    crearElemento("td", new Date(proyecto.fechaCreacion).toLocaleDateString("es-ES"))
+                );
+                cuerpo.append(fila);
+            }
+            tabla.append(cuerpo);
+            contenedor.append(tabla);
+            return contenedor;
+        }
+
+        function crearTablaSolicitudes(solicitudes) {
+            const contenedor = crearElemento("div", undefined, "tabla-contenedor");
+            const tabla = crearElemento("table", undefined, "tabla");
+            const encabezado = crearElemento("thead");
+            const filaEncabezado = crearElemento("tr");
+            for (const texto of ["Permiso", "Estado", "Fecha"]) {
+                filaEncabezado.append(crearElemento("th", texto));
+            }
+            encabezado.append(filaEncabezado);
+            tabla.append(encabezado);
+
+            const cuerpo = crearElemento("tbody");
+            for (const solicitud of solicitudes) {
+                const fila = crearElemento("tr");
+                const celdaEstado = crearElemento("td");
+                const chipEstado = crearElemento("span", nombresEstados[solicitud.estado] ?? String(solicitud.estado), "chip");
+                if (solicitud.estado === 0) {
+                    chipEstado.classList.add("pendiente");
+                } else if (solicitud.estado === 1 || solicitud.estado === 2) {
+                    chipEstado.classList.add("completada");
+                } else if (solicitud.estado === 3) {
+                    chipEstado.classList.add("cancelada");
+                }
+                celdaEstado.append(chipEstado);
+
+                const celdaPermiso = crearElemento("td", nombresPermisos[solicitud.permisoSolicitado] ?? String(solicitud.permisoSolicitado));
+                const celdaFecha = crearElemento("td", new Date(solicitud.fechaCreacion).toLocaleDateString("es-ES"));
+                fila.append(celdaPermiso, celdaEstado, celdaFecha);
+
+                if (solicitud.motivoRechazo) {
+                    const filaMotivo = crearElemento("tr");
+                    const celdaMotivo = crearElemento("td", `Motivo de rechazo: ${solicitud.motivoRechazo}`);
+                    celdaMotivo.colSpan = 3;
+                    filaMotivo.append(celdaMotivo);
+                    cuerpo.append(fila, filaMotivo);
+                } else {
+                    cuerpo.append(fila);
+                }
+            }
+            tabla.append(cuerpo);
+            contenedor.append(tabla);
+            return contenedor;
+        }
+
+        function crearModal() {
+            const fondo = crearElemento("div", undefined, "modal-fondo");
+            fondo.setAttribute("role", "dialog");
+            fondo.setAttribute("aria-modal", "true");
+            const modal = crearElemento("section", undefined, "modal");
+            const titulo = crearElemento("h2", "Nuevo proyecto");
+            const formulario = crearElemento("form");
+            const campo = crearElemento("div", undefined, "campo");
+            const etiqueta = crearElemento("label", "Nombre");
+            const entrada = document.createElement("input");
+            entrada.type = "text";
+            entrada.required = true;
+            entrada.maxLength = 100;
+            entrada.name = "nombre";
+            etiqueta.htmlFor = "nombre-proyecto";
+            entrada.id = "nombre-proyecto";
+            campo.append(etiqueta, entrada);
+            const error = crearElemento("p", undefined, "mensaje-error");
+            error.setAttribute("role", "alert");
+            error.hidden = true;
+            const acciones = crearElemento("div", undefined, "acciones-modal");
+            const cancelar = crearElemento("button", "Cancelar", "boton-secundario");
+            cancelar.type = "button";
+            const guardar = crearElemento("button", "Crear proyecto", "boton-principal");
+            guardar.type = "submit";
+            acciones.append(cancelar, guardar);
+            formulario.append(campo, error, acciones);
+            modal.append(titulo, formulario);
+            fondo.append(modal);
+
+            const cerrarModal = () => {
+                document.removeEventListener("keydown", cerrarConEscape);
+                fondo.remove();
+            };
+            const cerrarConEscape = (evento) => {
+                if (evento.key === "Escape") {
+                    cerrarModal();
+                }
+            };
+
+            cancelar.addEventListener("click", cerrarModal);
+            fondo.addEventListener("click", (evento) => {
+                if (evento.target === fondo) {
+                    cerrarModal();
+                }
+            });
+            document.addEventListener("keydown", cerrarConEscape);
+            formulario.addEventListener("submit", async (evento) => {
+                evento.preventDefault();
+                error.hidden = true;
+                guardar.disabled = true;
+                const resultado = await api("/api/proyectos", {
+                    method: "POST",
+                    body: { nombre: entrada.value }
+                });
+
+                if (resultado.estado === 201) {
+                    cerrarModal();
+                    await cargarProyectos();
+                    return;
+                }
+
+                if (resultado.estado === 403) {
+                    mostrarError(error, "No tienes permiso para crear proyectos.");
+                    cancelar.textContent = "Cerrar";
+                    guardar.hidden = true;
+
+                    const tieneSolicitudPendiente = solicitudesPermiso.some((solicitud) =>
+                        solicitud.permisoSolicitado === 0 && solicitud.estado === 0);
+                    if (tieneSolicitudPendiente) {
+                        error.textContent = "Ya tienes una solicitud pendiente. Espera a que un administrador la resuelva.";
+                    } else {
+                        const solicitar = crearElemento("button", "Solicitar permiso", "boton-secundario");
+                        solicitar.type = "button";
+                        solicitar.addEventListener("click", async () => {
+                            solicitar.disabled = true;
+                            const solicitud = await api("/api/solicitudes-permisos", {
+                                method: "POST",
+                                body: { permiso: "CrearProyecto" }
+                            });
+                            if (solicitud.ok) {
+                                solicitudesPermiso.push(solicitud.datos);
+                                if (contenedorSolicitudes) {
+                                    await cargarSolicitudes(contenedorSolicitudes);
+                                }
+                                const mensaje = crearElemento("p", "Solicitud enviada. Un administrador la revisará. Puedes ver su estado en «Mis solicitudes de permiso».");
+                                const cerrar = crearElemento("button", "Cerrar", "boton-secundario");
+                                cerrar.type = "button";
+                                cerrar.addEventListener("click", cerrarModal);
+                                modal.replaceChildren(mensaje, cerrar);
+                            } else {
+                                mostrarError(error, mensajeError(solicitud.datos));
+                                solicitar.disabled = false;
+                            }
+                        });
+                        error.append(document.createTextNode(" "), solicitar);
+                    }
+                } else {
+                    mostrarError(error, mensajeError(resultado.datos));
+                }
+                guardar.disabled = false;
+            });
+            document.body.append(fondo);
+            entrada.focus();
+        }
+
+        async function cargarSolicitudes(contenedor) {
+            const resultado = await api("/api/solicitudes-permisos");
+            contenedor.replaceChildren();
             if (!resultado.ok) {
-                errorInicio.textContent = mensajeError(resultado.datos);
-                errorInicio.hidden = false;
+                mostrarError(contenedor, mensajeError(resultado.datos));
+                return;
+            }
+            solicitudesPermiso = resultado.datos
+                .slice()
+                .sort((primera, segunda) =>
+                    new Date(segunda.fechaCreacion) - new Date(primera.fechaCreacion));
+            if (!resultado.datos || resultado.datos.length === 0) {
+                contenedor.append(crearElemento("p", "No tienes solicitudes de permiso."));
+                return;
+            }
+            contenedor.append(crearTablaSolicitudes(solicitudesPermiso));
+        }
+
+        async function cargarProyectos() {
+            const resultado = await api(`/api/proyectos?pagina=${paginaActual}&tamano=${TAMANO_PAGINA}`);
+            const lista = document.getElementById("lista-proyectos");
+            const paginacion = document.getElementById("paginacion");
+            lista.replaceChildren();
+            paginacion.replaceChildren();
+
+            if (!resultado.ok) {
+                lista.append(crearElemento("p", mensajeError(resultado.datos), "mensaje-error"));
                 return;
             }
 
-            saludo.textContent = `Hola, ${resultado.datos.nombre} (${resultado.datos.rol})`;
+            const pagina = resultado.datos;
+            const totalPaginas = Math.max(1, Math.ceil(pagina.total / TAMANO_PAGINA));
+            if (pagina.elementos.length === 0) {
+                const tarjetaVacia = crearElemento("section", undefined, "tarjeta tarjeta-vacia");
+                tarjetaVacia.append(
+                    crearElemento("h2", "Aún no hay proyectos"),
+                    crearElemento("p", "Crea tu primer proyecto para empezar a organizar tus tareas.")
+                );
+                const crearPrimerProyecto = crearElemento("button", "Crear proyecto", "boton-principal");
+                crearPrimerProyecto.type = "button";
+                crearPrimerProyecto.addEventListener("click", crearModal);
+                tarjetaVacia.append(crearPrimerProyecto);
+                lista.append(tarjetaVacia);
+                return;
+            } else {
+                lista.append(crearTablaProyectos(pagina.elementos));
+            }
+
+            if (totalPaginas <= 1) {
+                return;
+            }
+
+            const anterior = crearElemento("button", "Anterior", "boton-secundario");
+            anterior.disabled = paginaActual <= 1;
+            anterior.addEventListener("click", async () => {
+                paginaActual -= 1;
+                await cargarProyectos();
+            });
+            const textoPagina = crearElemento("span", `Página ${paginaActual} de ${totalPaginas}`);
+            const siguiente = crearElemento("button", "Siguiente", "boton-secundario");
+            siguiente.disabled = paginaActual >= totalPaginas;
+            siguiente.addEventListener("click", async () => {
+                paginaActual += 1;
+                await cargarProyectos();
+            });
+            paginacion.append(anterior, textoPagina, siguiente);
         }
 
-        cargarUsuario();
+        async function iniciarPagina() {
+            const resultadoLayout = await montarLayout("proyectos");
+            elementoPrincipal = resultadoLayout.main;
+
+            const encabezado = crearElemento("header", undefined, "encabezado-pagina");
+            encabezado.append(crearElemento("h1", "Proyectos"));
+            const nuevoProyecto = crearElemento("button", "Nuevo proyecto", "boton-principal");
+            nuevoProyecto.type = "button";
+            nuevoProyecto.addEventListener("click", crearModal);
+            encabezado.append(nuevoProyecto);
+
+            const lista = crearElemento("section");
+            lista.id = "lista-proyectos";
+            const paginacion = crearElemento("div", undefined, "paginacion");
+            paginacion.id = "paginacion";
+            const seccionSolicitudes = crearElemento("section", undefined, "seccion-secundaria");
+            seccionSolicitudes.append(crearElemento("h2", "Mis solicitudes de permiso"));
+            contenedorSolicitudes = crearElemento("div");
+            seccionSolicitudes.append(contenedorSolicitudes);
+            elementoPrincipal.append(encabezado, lista, paginacion, seccionSolicitudes);
+
+            await cargarProyectos();
+            await cargarSolicitudes(contenedorSolicitudes);
+        }
+
+        iniciarPagina().catch((error) => {
+            document.body.textContent = error.message;
+        });
     </script>
 </body>
 </html>
