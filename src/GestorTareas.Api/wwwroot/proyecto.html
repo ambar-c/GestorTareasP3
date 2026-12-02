@@ -9,6 +9,7 @@
 <body>
     <script src="api.js"></script>
     <script src="layout.js"></script>
+    <script src="tareas.js"></script>
     <script>
         const TAMANO_PAGINA = 8;
         const idProyecto = new URLSearchParams(window.location.search).get("id");
@@ -25,13 +26,6 @@
         let datosProgreso;
         let esGestor = false;
         let areaMensajes;
-
-        const nombresEstados = {
-            Pendiente: "Pendiente",
-            EnProgreso: "En curso",
-            Completada: "Completada",
-            Cancelada: "Cancelada"
-        };
 
         function crearElemento(tag, texto, clase) {
             const elemento = document.createElement(tag);
@@ -51,15 +45,10 @@
         }
 
         function crearChipEstado(estado) {
-            const chip = crearElemento("span", nombresEstados[estado] ?? estado, "chip");
-            const clases = {
-                Pendiente: "pendiente",
-                EnProgreso: "curso",
-                Completada: "completada",
-                Cancelada: "cancelada"
-            };
-            if (clases[estado]) {
-                chip.classList.add(clases[estado]);
+            const chip = crearElemento("span", etiquetaEstado(estado), "chip");
+            const clase = claseEstado(estado);
+            if (clase) {
+                chip.classList.add(clase);
             }
             return chip;
         }
@@ -96,9 +85,7 @@
             resumen.append(crearElemento("h2", "Resumen por estado"));
             const barra = crearElemento("div", undefined, "barra-progreso");
             const valor = crearElemento("div", undefined, "barra-progreso-valor");
-            const porcentaje = progreso.total === 0
-                ? 0
-                : Math.min(100, Math.max(0, progreso.completadas * 100 / progreso.total));
+            const porcentaje = Math.min(100, Math.max(0, progreso.porcentajeCompletado));
             valor.style.width = `${porcentaje}%`;
             barra.append(valor);
             resumen.append(barra);
@@ -367,6 +354,88 @@
             }
         }
 
+        function mensajeEstado(estado) {
+            const mensajes = {
+                EnProgreso: "Tarea iniciada.",
+                Completada: "Tarea completada.",
+                Pendiente: "Tarea devuelta a pendiente.",
+                Cancelada: "Tarea cancelada."
+            };
+            return mensajes[estado];
+        }
+
+        async function recargarTrasCambio(estado) {
+            await recargarResumen();
+            await cargarTareas();
+            mostrarMensaje(mensajeEstado(estado));
+        }
+
+        async function ejecutarCambioEstado(tarea, accion, boton) {
+            limpiarMensaje();
+            boton.disabled = true;
+            const resultado = await cambiarEstado(tarea.id, accion.estado, null);
+            if (resultado.ok) {
+                await recargarTrasCambio(accion.estado);
+                return;
+            }
+            mostrarMensaje(mensajeError(resultado.datos), true);
+            boton.disabled = false;
+        }
+
+        function abrirModalMotivo(tarea, accion) {
+            limpiarMensaje();
+            const modalPreparado = prepararModal();
+            const modal = modalPreparado.modal;
+            const formulario = crearElemento("form");
+            const titulo = crearElemento("h2", "Cancelar tarea");
+            const campo = crearElemento("div", undefined, "campo");
+            const etiqueta = crearElemento("label", "Motivo");
+            const motivo = document.createElement("textarea");
+            motivo.required = true;
+            motivo.minLength = 1;
+            motivo.maxLength = 500;
+            motivo.id = "motivo-cancelacion";
+            motivo.rows = 4;
+            etiqueta.htmlFor = motivo.id;
+            campo.append(etiqueta, motivo);
+            const error = crearElemento("p", undefined, "mensaje-error");
+            error.setAttribute("role", "alert");
+            error.hidden = true;
+            const cancelar = crearElemento("button", "Cerrar");
+            const enviar = crearElemento("button", "Cancelar tarea");
+            formulario.append(campo, error, crearAccionesModal(cancelar, enviar));
+            modal.append(titulo, formulario);
+            cancelar.addEventListener("click", () => cerrarModal(modalPreparado.fondo, modalPreparado.cerrarConEscape));
+            formulario.addEventListener("submit", async (evento) => {
+                evento.preventDefault();
+                error.hidden = true;
+                enviar.disabled = true;
+                const resultado = await cambiarEstado(tarea.id, accion.estado, motivo.value);
+                if (resultado.ok) {
+                    cerrarModal(modalPreparado.fondo, modalPreparado.cerrarConEscape);
+                    await recargarTrasCambio(accion.estado);
+                    return;
+                }
+                error.textContent = mensajeError(resultado.datos);
+                error.hidden = false;
+                enviar.disabled = false;
+            });
+            motivo.focus();
+        }
+
+        function crearAccionesEstado(tarea, contenedor) {
+            for (const accion of accionesDeEstado(tarea, usuarioActual)) {
+                const boton = crearElemento("button", accion.etiqueta, "boton-secundario boton-pequeno");
+                boton.type = "button";
+                if (accion.pideMotivo) {
+                    boton.addEventListener("click", () => abrirModalMotivo(tarea, accion));
+                } else {
+                    boton.addEventListener("click", () => ejecutarCambioEstado(tarea, accion, boton));
+                }
+                contenedor.append(boton);
+            }
+        }
+
         function abrirModalCiudad() {
             limpiarMensaje();
             const modalPreparado = prepararModal();
@@ -419,8 +488,10 @@
             const tabla = crearElemento("table", undefined, "tabla");
             const encabezado = crearElemento("thead");
             const filaEncabezado = crearElemento("tr");
+            const hayAccionesEstado = tareas.some((tarea) => accionesDeEstado(tarea, usuarioActual).length > 0);
+            const mostrarAcciones = esGestor || hayAccionesEstado;
             const columnas = ["Título", "Prioridad", "Responsable", "Estado"];
-            if (esGestor) {
+            if (mostrarAcciones) {
                 columnas.push("Acciones");
             }
             for (const texto of columnas) {
@@ -445,14 +516,17 @@
                 const estado = crearElemento("td");
                 estado.append(crearChipEstado(tarea.estado));
                 fila.append(estado);
-                if (esGestor) {
+                if (mostrarAcciones) {
                     const acciones = crearElemento("td");
-                    if (tarea.estado === "Pendiente" || tarea.estado === "EnProgreso") {
+                    if (esGestor
+                        && (tarea.estado === "Pendiente" || tarea.estado === "EnProgreso")
+                        && tarea.usuarioAsignadoId !== usuarioActual.id) {
                         const asignar = crearElemento("button", usuarioActual.rol === "Administrador" ? "Asignar" : "Asignarme", "boton-secundario boton-pequeno");
                         asignar.type = "button";
                         asignar.addEventListener("click", () => abrirModalAsignar(tarea));
                         acciones.append(asignar);
                     }
+                    crearAccionesEstado(tarea, acciones);
                     fila.append(acciones);
                 }
                 cuerpo.append(fila);
